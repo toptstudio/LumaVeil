@@ -112,7 +112,7 @@ cp -a "$PROJECT_DIR/src" "$WORK_DIR/src"
 cp -a "$PROJECT_DIR/res" "$WORK_DIR/res"
 cp "$PROJECT_DIR/AndroidManifest.xml" "$WORK_DIR/AndroidManifest.xml"
 
-printf '[0/8] Prepare isolated, minified build sources\n'
+printf '[0/8] Prepare isolated source and resource build copy\n'
 python3 "$PROJECT_DIR/minify.py" --app-root "$WORK_DIR"
 printf 'Original Java/XML sources are untouched.\n'
 
