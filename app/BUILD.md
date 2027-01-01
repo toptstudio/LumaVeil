@@ -48,6 +48,11 @@ This is a shared development/testing key because its source file is in a public 
 
 API 19 devices require APK v1 (JAR) signing. The build enables v1 alongside v2 and v3 so older Android releases can verify the package while newer devices retain their stronger signature schemes.
 
+
+## System-bar overlay behavior
+
+The overlay window is configured to extend into system-bar and display-cutout insets on API 30+, with short-edge cutout support on API 28–29. On API 19–27 it uses `FLAG_LAYOUT_IN_SCREEN`. System UI remains above ordinary `TYPE_APPLICATION_OVERLAY` windows by Android design: the tint can be visible behind transparent bar backgrounds but cannot obscure or recolor protected status/navigation icons or controls. See the project's README for user-facing compatibility details.
+
 ## APK size
 
 The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 compacts resources and R8 converts Java bytecode to DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The editable source mark is `design/ic.svg` (48 × 48 viewBox, three flat shapes). The app uses its compact Android `VectorDrawable` conversion at `res/drawable-v21/ic.xml`; Android 4.4 (API 19–20) uses the shape-only `res/drawable/ic.xml` fallback because framework `VectorDrawable` support begins at API 21. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
