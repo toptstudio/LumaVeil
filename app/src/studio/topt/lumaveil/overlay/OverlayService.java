@@ -83,11 +83,11 @@ public final class OverlayService extends Service {
     }
 
     private boolean hasOverlayPermission() {
-        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        return OverlayCompat.hasPermission(this);
     }
 
     private int overlayWindowType() {
-        return Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+        return OverlayCompat.windowType();
     }
 
     private void startAsForeground() {
