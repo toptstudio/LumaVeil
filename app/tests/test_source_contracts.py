@@ -211,34 +211,35 @@ class AndroidSourceContracts(unittest.TestCase):
             self.assertEqual(button.attrib.get(android + "layout_height"), "56dp")
             self.assertEqual(button.attrib.get(android + "minHeight"), "48dp")
 
-    def test_late_night_audience_and_lcd_limitations_are_explained(self):
+    def test_guide_highlights_black_filter_for_dim_rooms(self):
         android = "{http://schemas.android.com/apk/res/android}"
         home = ET.parse(APP / "res/layout/activity_main.xml").getroot()
         guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
-        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        colors_root = ET.parse(APP / "res/values/colors.xml").getroot()
         home_ids = {node.attrib.get(android + "id") for node in home.iter()}
         guide_ids = {node.attrib.get(android + "id") for node in guide.iter()}
-        self.assertIn("@+id/home_night_use_card", home_ids)
-        self.assertIn("@+id/home_night_use_detail", home_ids)
-        for name in (
-            "guide_night_title", "guide_night_detail", "guide_lcd_title",
-            "guide_lcd_detail", "guide_comfort_title", "guide_comfort_detail",
-            "guide_safety_title", "guide_safety_detail",
-            "guide_habits_title", "guide_habits_detail",
-        ):
-            self.assertIn("@string/" + name, {
-                node.attrib.get(android + "text") for node in guide.iter()
-            })
-            self.assertTrue(strings[name])
-        self.assertIn("lowest system brightness", strings["home_night_use_detail"])
-        self.assertIn("separate backlight", strings["guide_lcd_detail"])
-        self.assertIn("does not lower the backlight", strings["guide_lcd_detail"])
-        self.assertIn("PWM", strings["guide_lcd_detail"])
-        self.assertIn("not a medical treatment", strings["guide_safety_detail"])
-        self.assertIn("small, indirect room light", strings["guide_night_detail"])
-        self.assertIn("does not guarantee battery savings", strings["guide_lcd_detail"])
-        self.assertIn("not a medical treatment", strings["guide_safety_detail"])
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        colors = {node.attrib["name"]: node.text.strip() for node in colors_root.findall("color")}
+
+        self.assertNotIn("@+id/home_night_use_card", home_ids)
+        self.assertIn("@+id/guide_night_recommendation", guide_ids)
+        self.assertIn("@+id/guide_night_recommendation_color", guide_ids)
+        self.assertEqual(strings["guide_night_recommendation_color"], "#000000")
+        self.assertIn("lowest Android brightness", strings["guide_night_recommendation_detail"])
+        self.assertIn("IPS/LCD", strings["guide_night_recommendation_detail"])
+        self.assertIn("does not dim the backlight", strings["guide_night_recommendation_detail"])
+        self.assertIn("PWM", strings["guide_night_recommendation_detail"])
+        self.assertIn("keep text remains clear", strings["guide_night_recommendation_detail"])
+        self.assertIn("medical eye protection", strings["guide_night_recommendation_detail"])
+        self.assertIn("@drawable/bg_guide_highlight", next(
+            node for node in guide.iter()
+            if node.attrib.get(android + "id") == "@+id/guide_night_recommendation"
+        ).attrib.values())
+        self.assertGreaterEqual(
+            contrast_ratio(colors["guide_highlight_text"], colors["guide_highlight_background"]),
+            4.5,
+        )
 
     def test_hex_keyboard_done_action_validates_and_closes_ime(self):
         activity = read("src/com/luma/veil/SettingsActivity.java")
