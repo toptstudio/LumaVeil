@@ -67,6 +67,72 @@ class XmlAndResourceTests(unittest.TestCase):
             self.assertIn('name="live"', values)
             self.assertNotIn('name="dead"', values)
 
+    def test_java_styleable_reference_keeps_declare_styleable_and_nested_attributes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "src/com/example").mkdir(parents=True)
+            (root / "res/values").mkdir(parents=True)
+            (root / "AndroidManifest.xml").write_text(
+                '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example"/>',
+                encoding="utf-8",
+            )
+            java = root / "src/com/example/Main.java"
+            java.write_text(
+                "package com.example; final class Main { "
+                "int[] style = R.styleable.GlowView; "
+                "int tint = R.styleable.GlowView_glowTint; }",
+                encoding="utf-8",
+            )
+            values = root / "res/values/attrs.xml"
+            values.write_text(
+                '<resources><declare-styleable name="GlowView">'
+                '<attr name="glowTint" format="color"/>'
+                '<attr name="android:textColor"/>'
+                '</declare-styleable></resources>',
+                encoding="utf-8",
+            )
+
+            unused = MINIFIER.shrink_resources(root, [java])
+            self.assertNotIn("styleable/GlowView", unused)
+            self.assertTrue(values.exists())
+            output = values.read_text(encoding="utf-8")
+            self.assertIn('name="GlowView"', output)
+            self.assertIn('name="glowTint"', output)
+            self.assertIn('name="android:textColor"', output)
+
+    def test_custom_attribute_reference_keeps_its_declaring_styleable(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "src/com/example").mkdir(parents=True)
+            (root / "res/layout").mkdir(parents=True)
+            (root / "res/values").mkdir(parents=True)
+            (root / "AndroidManifest.xml").write_text(
+                '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example"/>',
+                encoding="utf-8",
+            )
+            java = root / "src/com/example/Main.java"
+            java.write_text(
+                "package com.example; final class Main { int layout = R.layout.main; }",
+                encoding="utf-8",
+            )
+            (root / "res/layout/main.xml").write_text(
+                '<View xmlns:android="http://schemas.android.com/apk/res/android" '
+                'android:tag="?attr/glowTint"/>',
+                encoding="utf-8",
+            )
+            values = root / "res/values/attrs.xml"
+            values.write_text(
+                '<resources><declare-styleable name="GlowView">'
+                '<attr name="glowTint" format="color"/>'
+                '</declare-styleable></resources>',
+                encoding="utf-8",
+            )
+
+            unused = MINIFIER.shrink_resources(root, [java])
+            self.assertNotIn("styleable/GlowView", unused)
+            self.assertTrue(values.exists())
+            self.assertIn('name="glowTint"', values.read_text(encoding="utf-8"))
+
     def test_dynamic_resource_lookup_disables_resource_pruning(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
