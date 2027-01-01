@@ -230,7 +230,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("IPS/LCD", strings["guide_night_recommendation_detail"])
         self.assertIn("does not dim the backlight", strings["guide_night_recommendation_detail"])
         self.assertIn("PWM", strings["guide_night_recommendation_detail"])
-        self.assertIn("keep text remains clear", strings["guide_night_recommendation_detail"])
+        self.assertIn("text remains clear", strings["guide_night_recommendation_detail"])
         self.assertIn("medical eye protection", strings["guide_night_recommendation_detail"])
         self.assertIn("@drawable/bg_guide_highlight", next(
             node for node in guide.iter()
