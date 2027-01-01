@@ -159,7 +159,7 @@ mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex
 [[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
 python3 "$PROJECT_DIR/verify_dex.py" "${DEX_FILES[@]}"
 
-printf '[5/7] Package and ultra-compress APK\n'
+printf '[5/8] Package and ultra-compress APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"
 cp "$OPTIMIZED_RES_APK" "$UNSIGNED_APK"
 
@@ -186,11 +186,38 @@ fi
 RESOURCE_TABLE_METHOD="$(unzip -lv "$UNSIGNED_APK" | awk '$NF == "resources.arsc" { print $2; found = 1 } END { if (!found) exit 1 }')"
 [[ "$RESOURCE_TABLE_METHOD" == "Stored" ]] || fail "resources.arsc must remain uncompressed."
 
+printf '[6/8] Package optional Baseline Profile\n'
+BASELINE_PROFILE="$PROJECT_DIR/baseline-prof.txt"
+if [[ -s "$BASELINE_PROFILE" ]]; then
+    PROFGEN="${PROFGEN:-$SDK_ROOT/cmdline-tools/latest/bin/profgen}"
+    [[ -x "$PROFGEN" ]] || fail "baseline-prof.txt exists, but Android SDK profgen is missing: $PROFGEN"
+    PROFILE_DIR="$BUILD_DIR/profile-assets"
+    mkdir -p "$PROFILE_DIR/assets/dexopt" "$BUILD_DIR/profiles"
+    "$PROFGEN" bin "$BASELINE_PROFILE" \
+        --apk "$UNSIGNED_APK" \
+        --map "$BUILD_DIR/reports/r8-mapping.txt" \
+        --profile-format v0_1_0_p \
+        --output "$BUILD_DIR/profiles/baseline.prof" \
+        --output-meta "$BUILD_DIR/profiles/baseline.profm"
+    for profile_file in baseline.prof baseline.profm; do
+        [[ -s "$BUILD_DIR/profiles/$profile_file" ]] || fail "profgen did not produce $profile_file."
+        install -m 0644 "$BUILD_DIR/profiles/$profile_file" "$PROFILE_DIR/assets/dexopt/$profile_file"
+    done
+    (
+        cd "$PROFILE_DIR"
+        zip -9 -X -q "$UNSIGNED_APK" assets/dexopt/baseline.prof assets/dexopt/baseline.profm
+    )
+    unzip -Z1 "$UNSIGNED_APK" | grep -Fxq 'assets/dexopt/baseline.prof' || fail "Baseline Profile was not packaged."
+    unzip -Z1 "$UNSIGNED_APK" | grep -Fxq 'assets/dexopt/baseline.profm' || fail "Baseline Profile metadata was not packaged."
+else
+    printf 'No generated Baseline Profile found; leaving ART runtime compilation enabled.\n'
+fi
+
 ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 "$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
 "$ZIPALIGN" -c -v 4 "$ALIGNED_APK" >/dev/null
 
-printf '[6/7] Sign and verify APK\n'
+printf '[7/8] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
     --v1-signing-enabled true \
