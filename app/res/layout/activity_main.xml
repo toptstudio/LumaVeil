@@ -129,17 +129,17 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
-            <TextView
+            <Button
                 android:id="@+id/permission_action_button"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="11dp"
                 android:background="@drawable/bg_button_primary"
-                android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:includeFontPadding="false"
+                android:minHeight="48dp"
                 android:text="@string/permission_action"
+                android:textAllCaps="false"
                 android:textColor="@color/accent_text"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -167,32 +167,48 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
+                android:labelFor="@id/hex_input"
                 android:includeFontPadding="false"
                 android:text="@string/field_color"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/hex_input"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="7dp"
-                android:background="@drawable/bg_button_secondary"
-                android:contentDescription="@string/hex_content_description"
-                android:hint="@string/hex_hint"
-                android:imeOptions="actionDone"
-                android:includeFontPadding="false"
-                android:inputType="text|textCapCharacters|textNoSuggestions"
-                android:maxLength="6"
-                android:paddingStart="14dp"
-                android:paddingTop="11dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="11dp"
-                android:singleLine="true"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/hint_text"
-                android:textSize="15sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/hex_input"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:hint="@string/hex_hint"
+                    android:imeOptions="actionDone"
+                    android:includeFontPadding="false"
+                    android:inputType="text|textCapCharacters|textNoSuggestions"
+                    android:maxLength="6"
+                    android:paddingStart="14dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="11dp"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/hint_text"
+                    android:textSize="15sp" />
+
+                <View
+                    android:id="@+id/color_preview"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_color_preview"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
@@ -202,6 +218,73 @@
                 android:text="@string/hex_help"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:includeFontPadding="false"
+                android:text="@string/color_presets"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/preset_warm"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minHeight="48dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/preset_warm"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/preset_amber"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minHeight="48dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/preset_amber"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/preset_rose"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minHeight="48dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/preset_rose"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
@@ -257,17 +340,17 @@
                 android:splitTrack="false" />
         </LinearLayout>
 
-        <TextView
+        <Button
             android:id="@+id/filter_action_button"
             android:layout_width="match_parent"
             android:layout_height="50dp"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_button_primary"
-            android:clickable="true"
-            android:focusable="true"
             android:gravity="center"
             android:includeFontPadding="false"
+            android:minHeight="50dp"
             android:text="@string/action_turn_on"
+            android:textAllCaps="false"
             android:textColor="@color/accent_text"
             android:textSize="13sp"
             android:textStyle="bold" />

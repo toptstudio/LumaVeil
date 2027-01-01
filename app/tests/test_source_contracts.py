@@ -93,6 +93,36 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("EXTRA_OVERLAY_PERMISSION", service)
         self.assertNotIn("changed.putExtra(", service)
 
+    def test_color_picker_has_preview_presets_and_associated_label(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        layout = read("res/layout/activity_main.xml")
+        self.assertIn('android:labelFor="@id/hex_input"', layout)
+        self.assertIn('android:id="@+id/color_preview"', layout)
+        self.assertIn("updateColorPreview(FilterSettings settings)", activity)
+        self.assertIn("bindColorPreset(R.id.preset_warm", activity)
+        self.assertIn("bindColorPreset(R.id.preset_amber", activity)
+        self.assertIn("bindColorPreset(R.id.preset_rose", activity)
+        self.assertIn('android:minHeight="48dp"', layout)
+
+    def test_primary_actions_use_accessible_button_widgets(self):
+        layout = read("res/layout/activity_main.xml")
+        self.assertRegex(layout, r'<Button\s+android:id="@\+id/permission_action_button"')
+        self.assertRegex(layout, r'<Button\s+android:id="@\+id/filter_action_button"')
+
+    def test_edge_to_edge_insets_include_display_cutout_and_keyboard(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("WindowInsets.Type.displayCutout()", activity)
+        self.assertIn("Math.max(bars.left, cutout.left)", activity)
+        self.assertIn("Math.max(bars.top, cutout.top)", activity)
+        self.assertIn("Math.max(Math.max(bars.bottom, cutout.bottom), ime.bottom)", activity)
+
+    def test_hex_keyboard_done_action_validates_and_closes_ime(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("EditorInfo.IME_ACTION_DONE", activity)
+        self.assertIn("hideSoftInputFromWindow", activity)
+        self.assertIn("STATE_PENDING_FILTER_HEX", activity)
+        self.assertIn("outState.putString(STATE_PENDING_FILTER_HEX", activity)
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")

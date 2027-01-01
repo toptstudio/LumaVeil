@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,6 +21,8 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -29,8 +32,13 @@ import android.widget.Toast;
 
 public final class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION_REQUEST = 1001;
+    private static final String STATE_PENDING_FILTER_HEX = "pending_filter_hex";
+    private static final String PRESET_WARM = "F2B879";
+    private static final String PRESET_AMBER = "E9A15A";
+    private static final String PRESET_ROSE = "C97779";
 
     private EditText hexInput;
+    private View colorPreview;
     private SeekBar opacitySeekBar;
     private TextView opacityValue;
     private TextView statusTitle;
@@ -71,6 +79,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            pendingFilterHex = savedInstanceState.getString(STATE_PENDING_FILTER_HEX);
+        }
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 21) {
             int systemBarColor = getResources().getColor(R.color.screen_background);
@@ -84,6 +95,14 @@ public final class MainActivity extends Activity {
         applyDarkSystemBars(window);
         bindViews();
         refreshUiFromSettings();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (pendingFilterHex != null) {
+            outState.putString(STATE_PENDING_FILTER_HEX, pendingFilterHex);
+        }
+        super.onSaveInstanceState(outState);
     }
 
     @Override
@@ -143,6 +162,7 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         ScrollView scroll = findViewById(R.id.main_scroll);
         hexInput = findViewById(R.id.hex_input);
+        colorPreview = findViewById(R.id.color_preview);
         opacitySeekBar = findViewById(R.id.opacity_seek_bar);
         opacityValue = findViewById(R.id.opacity_value);
         statusTitle = findViewById(R.id.status_title);
@@ -154,6 +174,9 @@ public final class MainActivity extends Activity {
             view -> openOverlayPermissionSettings()
         );
         filterActionButton.setOnClickListener(view -> toggleFilter());
+        bindColorPreset(R.id.preset_warm, PRESET_WARM);
+        bindColorPreset(R.id.preset_amber, PRESET_AMBER);
+        bindColorPreset(R.id.preset_rose, PRESET_ROSE);
 
         if (Build.VERSION.SDK_INT >= 30) {
             Api30Insets.apply(scroll);
@@ -199,6 +222,26 @@ public final class MainActivity extends Activity {
             }
         });
 
+        hexInput.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_DONE) {
+                return false;
+            }
+            String normalized = currentHexColor();
+            if (normalized == null) {
+                hexInput.setError(getString(R.string.error_invalid_hex));
+                return true;
+            }
+            hexInput.setError(null);
+            saveSelectedColor(normalized);
+            InputMethodManager inputMethodManager =
+                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (inputMethodManager != null) {
+                inputMethodManager.hideSoftInputFromWindow(hexInput.getWindowToken(), 0);
+            }
+            hexInput.clearFocus();
+            return true;
+        });
+
         opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -219,6 +262,7 @@ public final class MainActivity extends Activity {
                 }
                 FilterSettings next = current.withOpacity(opacity);
                 next.save(MainActivity.this);
+                updateColorPreview(next);
                 refreshRunningService(next);
             }
         });
@@ -230,9 +274,29 @@ public final class MainActivity extends Activity {
             hexInput.setText(settings.hexColor);
             opacitySeekBar.setProgress(settings.opacityPercent);
             opacityValue.setText(getString(R.string.opacity_value, settings.opacityPercent));
+            updateColorPreview(settings);
         } finally {
             suppressControlEvents = false;
         }
+    }
+
+    private void bindColorPreset(int viewId, String hex) {
+        findViewById(viewId).setOnClickListener(view -> {
+            hexInput.setText(hex);
+            hexInput.setSelection(hexInput.length());
+        });
+    }
+
+    private void updateColorPreview(FilterSettings settings) {
+        Integer parsed = FilterSettings.parseHex(settings.hexColor);
+        int color = parsed == null ? Color.BLACK : parsed;
+        int alpha = settings.opacityPercent * 255 / 100;
+        GradientDrawable background =
+            (GradientDrawable) colorPreview.getBackground().mutate();
+        background.setColor(Color.argb(
+            alpha, Color.red(color), Color.green(color), Color.blue(color)
+        ));
+        colorPreview.setBackground(background);
     }
 
     private void toggleFilter() {
@@ -371,9 +435,9 @@ public final class MainActivity extends Activity {
 
     private void saveSelectedColor(String normalized) {
         FilterSettings current = readCurrentSettings();
-        boolean changed = !normalized.equals(current.hexColor);
-        if (changed) {
-            FilterSettings next = current.withHexColor(normalized);
+        FilterSettings next = current.withHexColor(normalized);
+        updateColorPreview(next);
+        if (!normalized.equals(current.hexColor)) {
             next.save(this);
             if (current.enabled) {
                 refreshRunningService(next);
@@ -404,12 +468,10 @@ public final class MainActivity extends Activity {
             filterActionButton.setText(R.string.action_turn_off);
             filterActionButton.setTextColor(getResources().getColor(R.color.text_primary));
             filterActionButton.setBackgroundResource(R.drawable.bg_button_secondary);
-            filterActionButton.setContentDescription(getString(R.string.action_turn_off));
         } else {
             filterActionButton.setText(R.string.action_turn_on);
             filterActionButton.setTextColor(getResources().getColor(R.color.accent_text));
             filterActionButton.setBackgroundResource(R.drawable.bg_button_primary);
-            filterActionButton.setContentDescription(getString(R.string.action_turn_on));
         }
 
         statusTitle.setText(
@@ -433,13 +495,15 @@ public final class MainActivity extends Activity {
             scroll.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars =
                     insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                android.graphics.Insets cutout =
+                    insets.getInsets(android.view.WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime =
                     insets.getInsets(android.view.WindowInsets.Type.ime());
                 view.setPadding(
-                    bars.left,
-                    bars.top,
-                    bars.right,
-                    Math.max(bars.bottom, ime.bottom)
+                    Math.max(bars.left, cutout.left),
+                    Math.max(bars.top, cutout.top),
+                    Math.max(bars.right, cutout.right),
+                    Math.max(Math.max(bars.bottom, cutout.bottom), ime.bottom)
                 );
                 return insets;
             });

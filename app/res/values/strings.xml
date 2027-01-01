@@ -14,8 +14,11 @@
     <string name="section_filter_settings">FILTER SETTINGS</string>
     <string name="field_color">Color</string>
     <string name="hex_hint">RRGGBB</string>
-    <string name="hex_content_description">Paste a six-digit HEX color code</string>
-    <string name="hex_help">Paste a six-digit HEX color code, for example FF8800.</string>
+    <string name="hex_help">Enter six HEX digits, or choose a quick color below.</string>
+    <string name="color_presets">QUICK COLORS</string>
+    <string name="preset_warm">Warm</string>
+    <string name="preset_amber">Amber</string>
+    <string name="preset_rose">Rose</string>
     <string name="error_invalid_hex">Enter exactly six HEX digits, such as FF8800</string>
     <string name="filter_strength">Filter strength</string>
     <string name="opacity_value">%1$d%%</string>
