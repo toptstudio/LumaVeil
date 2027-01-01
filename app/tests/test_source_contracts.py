@@ -560,7 +560,7 @@ class AndroidSourceContracts(unittest.TestCase):
         guide_text = " ".join(node.attrib.get(android + "text", "") for node in guide.iter())
 
         self.assertEqual(
-            strings["device_model_steps"].split("\\n\\n"),
+            strings["device_model_steps"].split("\n\n"),
             [
                 "1. Open About phone and note the exact Model or Model number (menu wording varies).",
                 "2. Check that exact regional variant on the manufacturer's official product or support page.",
