@@ -148,7 +148,7 @@ SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
     --v1-signing-enabled false \
     --v2-signing-enabled true \
-    --v3-signing-enabled false \
+    --v3-signing-enabled true \
     --v4-signing-enabled false \
     --ks "$KEYSTORE_PATH" \
     --ks-type "$KEYSTORE_TYPE" \
@@ -159,7 +159,7 @@ SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
     "$ALIGNED_APK"
 SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK")"
 grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$SIGNATURE_REPORT" || fail "APK Signature Scheme v2 verification failed."
-grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): false" <<< "$SIGNATURE_REPORT" || fail "Unexpected APK Signature Scheme v3 signature."
+grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$SIGNATURE_REPORT" || fail "APK Signature Scheme v3 verification failed."
 BADGING="$("$AAPT2" dump badging "$SIGNED_APK")"
 grep -Fq "package: name='studio.topt.lumaveil'" <<< "$BADGING" || fail "Unexpected APK application ID."
 grep -Fq "versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'" <<< "$BADGING" || fail "APK version metadata does not match the build inputs."
