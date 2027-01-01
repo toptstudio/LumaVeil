@@ -12,16 +12,11 @@ import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.WindowManager;
-import android.widget.TextView;
-
 
 public final class OverlayService extends Service {
     public static final String ACTION_APPLY = "com.luma.veil.action.APPLY";
@@ -32,7 +27,6 @@ public final class OverlayService extends Service {
 
     private WindowManager windowManager;
     private View filterView;
-    private TextView bubbleView;
     private boolean receiverRegistered;
 
     private final BroadcastReceiver configurationReceiver = new BroadcastReceiver() {
@@ -64,7 +58,6 @@ public final class OverlayService extends Service {
             return START_NOT_STICKY;
         }
 
-        startAsForeground();
         if (!hasOverlayPermission()) {
             FilterSettings.setEnabled(this, false);
             stopSelf();
@@ -73,7 +66,12 @@ public final class OverlayService extends Service {
 
         if (ACTION_APPLY.equals(action)) {
             FilterSettings.setEnabled(this, true);
+        } else if (!FilterSettings.load(this).enabled) {
+            stopSelf();
+            return START_NOT_STICKY;
         }
+
+        startAsForeground();
         refreshWindows();
         return START_STICKY;
     }
@@ -96,28 +94,49 @@ public final class OverlayService extends Service {
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            NotificationChannel channel = new NotificationChannel(channelId,"LumaVeil screen filter",NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Keeps the active screen filter available.");
+            NotificationChannel channel = new NotificationChannel(
+                channelId,
+                "LumaVeil screen filter",
+                NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Shows when the LumaVeil screen filter is running.");
             manager.createNotificationChannel(channel);
             builder = new Notification.Builder(this, channelId);
         } else {
             builder = new Notification.Builder(this);
         }
+
         int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
-        Intent openIntent = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent openApp = PendingIntent.getActivity(this,1,openIntent,pendingFlags);
+        if (Build.VERSION.SDK_INT >= 23) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+
+        Intent openIntent = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent openApp = PendingIntent.getActivity(this, 1, openIntent, pendingFlags);
         Intent stopIntent = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
-        PendingIntent stopService = PendingIntent.getService(this,2,stopIntent,pendingFlags);
-        builder.setSmallIcon(R.drawable.ic).setContentTitle("LumaVeil is active")
-            .setContentText("Tap the floating L to adjust your screen filter.")
-            .setContentIntent(openApp).setOngoing(true);
-        if (Build.VERSION.SDK_INT >= 21) builder.setCategory(Notification.CATEGORY_SERVICE);
-        builder.addAction(0,"Turn off",stopService);
+        PendingIntent stopService = PendingIntent.getService(this, 2, stopIntent, pendingFlags);
+
+        builder.setSmallIcon(R.drawable.ic)
+            .setContentTitle("LumaVeil is running")
+            .setContentText("The screen filter is active and working in the background.")
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true);
+
+        if (Build.VERSION.SDK_INT >= 21) {
+            builder.setCategory(Notification.CATEGORY_SERVICE);
+        }
+        builder.addAction(0, "Turn off filter", stopService);
+
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID,builder.build(),ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            startForeground(
+                NOTIFICATION_ID,
+                builder.build(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
         } else {
-            startForeground(NOTIFICATION_ID,builder.build());
+            startForeground(NOTIFICATION_ID, builder.build());
         }
     }
 
@@ -126,14 +145,10 @@ public final class OverlayService extends Service {
         FilterSettings settings = FilterSettings.load(this);
         if (!settings.enabled || !hasPermission) {
             removeFilterWindow();
-            removeBubbleWindow();
-            if (!hasPermission) {
-                stopSelf();
-            }
+            stopSelf();
             return;
         }
 
-        ensureBubbleWindow();
         if (settings.opacityPercent == 0) {
             removeFilterWindow();
         } else {
@@ -145,7 +160,12 @@ public final class OverlayService extends Service {
         Integer parsedColor = FilterSettings.parseHex(settings.hexColor);
         int color = parsedColor == null ? Color.BLACK : parsedColor;
         int alpha = settings.opacityPercent * 255 / 100;
-        int overlayColor = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
+        int overlayColor = Color.argb(
+            alpha,
+            Color.red(color),
+            Color.green(color),
+            Color.blue(color)
+        );
 
         if (filterView == null) {
             View view = new View(this);
@@ -170,97 +190,6 @@ public final class OverlayService extends Service {
         }
     }
 
-    private void ensureBubbleWindow() {
-        if (bubbleView != null) {
-            return;
-        }
-
-        final TextView bubble = new TextView(this);
-        bubble.setText("L");
-        bubble.setTextSize(18f);
-        bubble.setTextColor(Color.rgb(25, 24, 28));
-        bubble.setGravity(Gravity.CENTER);
-        bubble.setContentDescription("Open LumaVeil controls");
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.OVAL);
-        background.setColor(Color.rgb(240, 180, 107));
-        background.setStroke(dp(1), Color.rgb(255, 224, 181));
-        bubble.setBackground(background);
-        if (Build.VERSION.SDK_INT >= 21) bubble.setElevation(dp(8));
-
-        bubble.setOnClickListener(view -> {
-            Intent launch = new Intent(OverlayService.this, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(launch);
-        });
-
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            dp(48),
-            dp(48),
-            overlayWindowType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        );
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.x = dp(16);
-        params.y = dp(180);
-        params.setTitle("LumaVeil floating controls");
-
-        attachDragBehavior(bubble, params);
-        windowManager.addView(bubble, params);
-        bubbleView = bubble;
-    }
-
-    private void attachDragBehavior(final TextView view, final WindowManager.LayoutParams params) {
-        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
-        view.setOnTouchListener(new View.OnTouchListener() {
-            private float downX;
-            private float downY;
-            private int originX;
-            private int originY;
-            private boolean moved;
-
-            @Override
-            public boolean onTouch(View touchedView, MotionEvent event) {
-                switch (event.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        downX = event.getRawX();
-                        downY = event.getRawY();
-                        originX = params.x;
-                        originY = params.y;
-                        moved = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        float deltaX = event.getRawX() - downX;
-                        float deltaY = event.getRawY() - downY;
-                        if (Math.abs(deltaX) > touchSlop || Math.abs(deltaY) > touchSlop) {
-                            moved = true;
-                        }
-                        if (moved) {
-                            params.x = originX + Math.round(deltaX);
-                            params.y = originY + Math.round(deltaY);
-                            try {
-                                windowManager.updateViewLayout(touchedView, params);
-                            } catch (IllegalArgumentException ignored) {
-                                return true;
-                            }
-                        }
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!moved) {
-                            touchedView.performClick();
-                        }
-                        return true;
-                    case MotionEvent.ACTION_CANCEL:
-                        return true;
-                    default:
-                        return false;
-                }
-            }
-        });
-    }
-
     private void removeFilterWindow() {
         if (filterView == null) {
             return;
@@ -272,26 +201,9 @@ public final class OverlayService extends Service {
         filterView = null;
     }
 
-    private void removeBubbleWindow() {
-        if (bubbleView == null) {
-            return;
-        }
-        try {
-            windowManager.removeView(bubbleView);
-        } catch (IllegalArgumentException ignored) {
-        }
-        bubbleView = null;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
     @Override
     public void onDestroy() {
-        FilterSettings.setEnabled(this, false);
         removeFilterWindow();
-        removeBubbleWindow();
         if (receiverRegistered) {
             try {
                 unregisterReceiver(configurationReceiver);
@@ -299,8 +211,11 @@ public final class OverlayService extends Service {
             }
             receiverRegistered = false;
         }
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
-        else stopForeground(true);
+        if (Build.VERSION.SDK_INT >= 24) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
         super.onDestroy();
     }
 

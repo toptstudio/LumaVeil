@@ -13,7 +13,7 @@ JAVA_RESOURCE_REF=re.compile(r"\bR\.(?P<type>[A-Za-z_]\w*)\.(?P<name>[A-Za-z_]\w
 RENAMES={
 "MainActivity.java":{"DEFAULT_HEX_COLOR":"c0","BG":"c1","S":"c2","SR":"c3","B":"c4","PT":"c5","ST":"c6","A":"c7","AT":"c8","AB":"c9","hexInput":"f0","colorPreview":"f1","opacitySeekBar":"f2","opacityValue":"f3","statusTitle":"f4","statusDetail":"f5","filterActionButton":"f6","permissionCard":"f7","suppressControlEvents":"f8","applyDarkSystemBars":"m0","buildScreen":"m1","loadControls":"m2","toggleFilter":"m3","applyFilter":"m4","stopFilter":"m5","refreshRunningService":"m6","startOverlayService":"m7","openOverlayPermissionSettings":"m8","applyValidHexInput":"m9","saveSelectedColor":"ma","updateColorPreview":"mb","refreshStatus":"me","card":"mf","label":"mg","actionButton":"mh","divider":"mi","rounded":"mj","space":"mk","spaceHorizontal":"ml","dp":"mm"},
 "FilterSettings.java":{"clampOpacity":"m0"},
-"OverlayService.java":{"NOTIFICATION_ID":"c0","windowManager":"f0","filterView":"f1","bubbleView":"f2","receiverRegistered":"f3","configurationReceiver":"f4","downX":"f5","downY":"f6","originX":"f7","originY":"f8","moved":"f9","startAsForeground":"m0","refreshWindows":"m1","showOrUpdateFilter":"m2","ensureBubbleWindow":"m3","attachDragBehavior":"m4","removeFilterWindow":"m5","removeBubbleWindow":"m6","dp":"m7"}}
+"OverlayService.java":{"NOTIFICATION_ID":"c0","windowManager":"f0","filterView":"f1","receiverRegistered":"f2","configurationReceiver":"f3","startAsForeground":"m0","refreshWindows":"m1","showOrUpdateFilter":"m2","removeFilterWindow":"m3"}}
 
 def java_tokens(s):
  out=[];i=0

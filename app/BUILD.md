@@ -14,7 +14,6 @@ app/
 ├── build.sh
 ├── minify.py
 ├── gen-debug-key.sh
-├── proguard-rules.pro
 ├── res/
 ├── src/
 └── toolchain/
@@ -38,7 +37,7 @@ cd app
 bash build.sh
 ```
 
-Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; R8 then performs release shrinking, optimization, obfuscation and debug-log removal with narrow Android component keep rules. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation.
+Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode without whole-program shrinking or ProGuard rules. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation.
 
 ## Stable testing signing
 
@@ -50,7 +49,7 @@ API 19 devices require APK v1 (JAR) signing. The build enables v1 alongside v2 a
 
 ## APK size
 
-The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The editable source mark is `design/ic.svg` (48 × 48 viewBox, three flat shapes). The app uses its compact Android `VectorDrawable` conversion at `res/drawable-v21/ic.xml`; Android 4.4 (API 19–20) uses the shape-only `res/drawable/ic.xml` fallback because framework `VectorDrawable` support begins at API 21. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
+The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 compacts resources and D8 converts Java bytecode to DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The editable source mark is `design/ic.svg` (48 × 48 viewBox, three flat shapes). The app uses its compact Android `VectorDrawable` conversion at `res/drawable-v21/ic.xml`; Android 4.4 (API 19–20) uses the shape-only `res/drawable/ic.xml` fallback because framework `VectorDrawable` support begins at API 21. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
 
 ## Output
 

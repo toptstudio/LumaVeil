@@ -11,8 +11,8 @@ OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$GEN_DIR/dex"
 BIN_DIR="$PROJECT_DIR/bin"
 TOOLCHAIN_DIR="$PROJECT_DIR/toolchain"
-R8_VERSION="${R8_VERSION:-9.5.32}"
-R8_JAR="${R8_JAR:-$TOOLCHAIN_DIR/r8.jar}"
+D8_VERSION="${D8_VERSION:-9.5.32}"
+D8_JAR="${D8_JAR:-$TOOLCHAIN_DIR/d8.jar}"
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-37}"
 ANDROID_MIN_API_LEVEL="${ANDROID_MIN_API_LEVEL:-19}"
 ANDROID_PLATFORM_VERSION="${ANDROID_PLATFORM_VERSION:-37.0}"
@@ -70,7 +70,7 @@ if [[ -z "${ANDROID_JAR:-}" && -s "$SDK_ANDROID_JAR" ]]; then
 fi
 ANDROID_JAR="${ANDROID_JAR:-$TOOLCHAIN_DIR/android.jar}"
 
-for file in "$ANDROID_JAR" "$AAPT2" "$ZIPALIGN" "$APKSIGNER" "$PROJECT_DIR/AndroidManifest.xml" "$PROJECT_DIR/proguard-rules.pro"; do
+for file in "$ANDROID_JAR" "$AAPT2" "$ZIPALIGN" "$APKSIGNER" "$PROJECT_DIR/AndroidManifest.xml"; do
     [[ -s "$file" ]] || fail "Required Android build input is missing: $file"
 done
 
@@ -85,23 +85,23 @@ if [[ ! -s "$KEYSTORE_PATH" ]]; then
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
-R8_VERSION_OUTPUT=""
-if [[ -s "$R8_JAR" ]]; then
-    R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
+D8_VERSION_OUTPUT=""
+if [[ -s "$D8_JAR" ]]; then
+    D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1 || true)"
 fi
-if [[ "$R8_VERSION_OUTPUT" != *"$R8_VERSION"* ]]; then
-    rm -f "$R8_JAR"
+if [[ "$D8_VERSION_OUTPUT" != *"$D8_VERSION"* ]]; then
+    rm -f "$D8_JAR"
 fi
-if [[ ! -s "$R8_JAR" ]]; then
-    R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
-    printf 'Downloading R8 %s to %s...\n' "$R8_VERSION" "$R8_JAR"
-    curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$R8_URL" -o "$R8_JAR.tmp"
-    [[ -s "$R8_JAR.tmp" ]] || fail "R8 download was empty."
-    mv -f "$R8_JAR.tmp" "$R8_JAR"
+if [[ ! -s "$D8_JAR" ]]; then
+    D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$D8_VERSION/r8-$D8_VERSION.jar"
+    printf 'Downloading D8 %s to %s...\n' "$D8_VERSION" "$D8_JAR"
+    curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$D8_URL" -o "$D8_JAR.tmp"
+    [[ -s "$D8_JAR.tmp" ]] || fail "D8 download was empty."
+    mv -f "$D8_JAR.tmp" "$D8_JAR"
 fi
 
-R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
-[[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || fail "R8 JAR version does not match the pinned version $R8_VERSION."
+D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1)"
+[[ "$D8_VERSION_OUTPUT" == *"$D8_VERSION"* ]] || fail "D8 JAR version does not match the pinned version $D8_VERSION."
 jar tf "$ANDROID_JAR" >/dev/null
 
 rm -rf "$BUILD_DIR" "$BIN_DIR"
@@ -139,16 +139,15 @@ mapfile -d '' JAVA_SOURCES < <(find "$PROJECT_DIR/src" "$GEN_DIR" -type f -name 
 javac -g:none -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
     -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
 
-printf '[4/6] Shrink and convert bytecode with R8\n'
+printf '[4/6] Convert bytecode to DEX with D8\n'
 mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
 [[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
-java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
+java -Xmx1024m -cp "$D8_JAR" com.android.tools.r8.D8 \
     --release --lib "$ANDROID_JAR" --min-api "$ANDROID_MIN_API_LEVEL" \
-    --pg-conf "$PROJECT_DIR/proguard-rules.pro" \
     --output "$DEX_DIR" "${CLASS_FILES[@]}"
 
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
-[[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
+[[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "D8 did not produce DEX output."
 
 printf '[5/6] Package and ultra-compress APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"

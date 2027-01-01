@@ -1,14 +1,13 @@
 # LumaVeil
 
-LumaVeil is a tiny native Android screen-comfort app with a transparent display overlay, a custom HEX tint, adjustable filter strength, and a floating shortcut.
+LumaVeil is a tiny native Android screen-comfort app with a transparent display overlay, a custom HEX tint, adjustable filter strength, with a persistent foreground notification while the filter is running.
 
 ## Current implementation
 
 - Native Android controls with a fixed dark appearance for nighttime use.
 - Transparent, non-touchable overlay shown over other apps after the user grants Android display-over-other-apps access.
 - Custom six-digit HEX tint and adjustable filter strength.
-- Floating, draggable LumaVeil shortcut.
-- Foreground service with a persistent notification and a stop action.
+- Foreground service with a persistent running notification and a stop action; the service keeps the filter active when the app is in the background.
 - Local-only settings storage; the app does not capture or upload screen content.
 
 ## Night-reading guidance
@@ -29,11 +28,11 @@ This is a shared public debug identity, not a private production key: anyone who
 
 ## Toolchain
 
-The workflow caches and force-stages API 37.0 `android.jar` and pinned R8 9.5.32 in [app/toolchain/](app/toolchain/README.md). Build Tools 37.0.0 and JDK 17+ are required. No Gradle wrapper or additional app library is needed.
+The workflow caches and force-stages API 37.0 `android.jar` and pinned D8 9.5.32 in [app/toolchain/](app/toolchain/README.md). Build Tools 37.0.0 and JDK 17+ are required. No Gradle wrapper or additional app library is needed.
 
 ## Testing release
 
-The public `v0.1.0-beta.1` pre-release is updated only when the build is signed with the configured persistent LumaVeil key. The release contains the APK only and is marked as a testing preview.
+The `Android` branch workflow publishes or updates the public `v0.1.0-beta.1` testing pre-release after a successful signed build. The release contains the APK only and is marked as a testing preview.
 
 ## Current limitations
 

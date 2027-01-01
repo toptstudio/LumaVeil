@@ -1,7 +1,9 @@
 package com.luma.veil;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity {
     private static final int A = 0xFFE8B978;
     private static final int AT = 0xFF211B14;
     private static final int AB = 0xFFF3D09D;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 1001;
 
     private EditText hexInput;
     private SeekBar opacitySeekBar;
@@ -49,6 +52,7 @@ public final class MainActivity extends Activity {
     private TextView filterActionButton;
     private LinearLayout permissionCard;
     private boolean suppressControlEvents;
+    private String pendingFilterHex;
 
     private boolean hasOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
@@ -351,7 +355,25 @@ public final class MainActivity extends Activity {
             openOverlayPermissionSettings();
             return;
         }
+        if (Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingFilterHex = normalized;
+            Toast.makeText(
+                this,
+                "Allow notifications to see when the filter is running.",
+                Toast.LENGTH_LONG
+            ).show();
+            requestPermissions(
+                new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                NOTIFICATION_PERMISSION_REQUEST
+            );
+            return;
+        }
+        startFilter(normalized);
+    }
 
+    private void startFilter(String normalized) {
         new FilterSettings(
             normalized,
             opacitySeekBar.getProgress(),
@@ -361,6 +383,29 @@ public final class MainActivity extends Activity {
         startOverlayService(OverlayService.ACTION_APPLY);
         refreshStatus();
         Toast.makeText(this, "LumaVeil is on.", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+        int requestCode,
+        String[] permissions,
+        int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST || pendingFilterHex == null) {
+            return;
+        }
+
+        String normalized = pendingFilterHex;
+        pendingFilterHex = null;
+        if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(
+                this,
+                "Notifications are disabled. Android may show the running service only in Task Manager.",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+        startFilter(normalized);
     }
 
     private void stopFilter() {

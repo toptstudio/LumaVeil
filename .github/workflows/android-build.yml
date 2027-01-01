@@ -32,7 +32,7 @@ env:
   ANDROID_PLATFORM_VERSION: "37.0"
   ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
   APP_VERSION_NAME: "0.1.0"
-  R8_VERSION: "9.5.32"
+  D8_VERSION: "9.5.32"
   APK_NAME: "LumaVeil-Android"
 
 jobs:
@@ -69,13 +69,13 @@ jobs:
           packages: "platform-tools"
           log-accepted-android-sdk-licenses: "false"
 
-      - name: Cache project-local Android platform and R8 JARs
+      - name: Cache project-local Android platform and D8 JARs
         uses: actions/cache@v5
         with:
           path: |
             app/toolchain/android.jar
-            app/toolchain/r8.jar
-          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_PLATFORM_VERSION }}-r8-${{ env.R8_VERSION }}-v4
+            app/toolchain/d8.jar
+          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_PLATFORM_VERSION }}-d8-${{ env.D8_VERSION }}-v4
 
       - name: Install only missing Android SDK components
         shell: bash
@@ -109,7 +109,7 @@ jobs:
           test -x "$BUILD_TOOLS_DIR/zipalign"
           test -x "$BUILD_TOOLS_DIR/apksigner"
 
-      - name: Force-stage project-local Android and R8 JARs
+      - name: Force-stage project-local Android and D8 JARs
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -124,30 +124,30 @@ jobs:
           install -m 0644 "$SDK_ANDROID_JAR" app/toolchain/android.jar
 
           # Replace a stale cached R8 jar with the pinned stable release.
-          R8_JAR="app/toolchain/r8.jar"
-          if [[ -s "$R8_JAR" ]]; then
-            CACHED_R8_VERSION="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
-            if [[ "$CACHED_R8_VERSION" != *"$R8_VERSION"* ]]; then
-              rm -f "$R8_JAR"
+          D8_JAR="app/toolchain/d8.jar"
+          if [[ -s "$D8_JAR" ]]; then
+            CACHED_D8_VERSION="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1 || true)"
+            if [[ "$CACHED_D8_VERSION" != *"$D8_VERSION"* ]]; then
+              rm -f "$D8_JAR"
             fi
           fi
-          if [[ ! -s "$R8_JAR" ]]; then
-            R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
+          if [[ ! -s "$D8_JAR" ]]; then
+            D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$D8_VERSION/r8-$D8_VERSION.jar"
             curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
-              "$R8_URL" -o "$R8_JAR.download"
-            test -s "$R8_JAR.download"
-            mv -f "$R8_JAR.download" "$R8_JAR"
+              "$D8_URL" -o "$D8_JAR.download"
+            test -s "$D8_JAR.download"
+            mv -f "$D8_JAR.download" "$D8_JAR"
           fi
 
           jar tf app/toolchain/android.jar >/dev/null
-          jar tf "$R8_JAR" >/dev/null
-          R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
-          [[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || {
-            echo "Unexpected R8 version: $R8_VERSION_OUTPUT" >&2
+          jar tf "$D8_JAR" >/dev/null
+          D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1)"
+          [[ "$D8_VERSION_OUTPUT" == *"$D8_VERSION"* ]] || {
+            echo "Unexpected D8 version: $D8_VERSION_OUTPUT" >&2
             exit 1
           }
           echo "Project-local build JARs are ready:"
-          ls -lh app/toolchain/android.jar app/toolchain/r8.jar
+          ls -lh app/toolchain/android.jar app/toolchain/d8.jar
 
       - name: Initialize CodeQL Java security analysis
         uses: github/codeql-action/init@v4
@@ -164,8 +164,7 @@ jobs:
           bash -n app/gen-debug-key.sh
 
           test -s app/AndroidManifest.xml
-          test -s app/proguard-rules.pro
-          test -s app/build.sh
+                    test -s app/build.sh
           test -d app/src
           test -d app/res
 
@@ -211,7 +210,7 @@ jobs:
           }
           printf 'APP_VERSION_CODE=%s\n' "$APP_VERSION_CODE" >> "$GITHUB_ENV"
 
-      - name: Build, shrink, optimize and sign APK
+      - name: Build, optimize and sign APK
         shell: bash
         run: bash ./app/build.sh
 
@@ -251,7 +250,7 @@ jobs:
 
   publish-test-prerelease:
     name: Publish or update LumaVeil testing pre-release
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.build-and-review.outputs.stable_signing_configured == 'true' }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/Android' && needs.build-and-review.outputs.stable_signing_configured == 'true' }}
     needs:
       - build-and-review
     runs-on: ubuntu-latest
@@ -282,7 +281,7 @@ jobs:
           cp "$SOURCE_APK" "$APK"
 
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # Keep the testing tag and its one APK aligned with the latest successful main build.
+            # Keep the testing tag and its one APK aligned with the latest successful Android-branch build.
             gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
               -f sha="$GITHUB_SHA" -F force=true
             gh release edit "$RELEASE_TAG" \
