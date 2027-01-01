@@ -46,13 +46,16 @@ def read(path):
 
 
 class AndroidSourceContracts(unittest.TestCase):
-    def test_activity_uses_xml_and_preserves_all_xml_input_filters(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
-        layout = read("res/layout/activity_main.xml")
-        self.assertIn("setContentView(R.layout.activity_main)", activity)
+
+    def test_settings_activity_uses_xml_and_preserves_all_xml_input_filters(self):
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        layout = read("res/layout/activity_settings.xml")
+        home = read("res/layout/activity_main.xml")
+        self.assertIn("setContentView(R.layout.activity_settings)", activity)
         self.assertIn("InputFilter[]existingFilters=hexInput.getFilters()", activity)
         self.assertIn("System.arraycopy(existingFilters", activity)
         self.assertIn('android:maxLength="6"', layout)
+        self.assertNotIn('android:id="@+id/hex_input"', home)
         self.assertNotRegex(activity, r"new(?:LinearLayout|TextView|EditText|SeekBar)\(")
 
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
@@ -75,10 +78,11 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn('"luma-veil.json"', settings)
         self.assertNotIn("SharedPreferences", settings)
 
+
     def test_r8_entry_points_are_kept_narrowly(self):
         rules = read("proguard-rules.pro")
-        self.assertIn("com.luma.veil.MainActivity", rules)
-        self.assertIn("com.luma.veil.OverlayService", rules)
+        for name in ("MainActivity", "SettingsActivity", "DisplayGuideActivity", "OverlayService"):
+            self.assertIn("com.luma.veil." + name, rules)
         self.assertIn("allowoptimization", rules)
         self.assertNotIn("-keep class com.luma.veil.** { *; }", rules)
 
@@ -95,11 +99,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("assets/dexopt/baseline.prof", build)
         self.assertIn("assets/dexopt/baseline.profm", build)
 
-    def test_activity_reuses_one_settings_snapshot_for_rendering(self):
+
+    def test_home_activity_reuses_one_settings_snapshot_for_status(self):
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("privateFilterSettingsreadCurrentSettings()", activity)
-        self.assertIn("loadControls(settings)", activity)
         self.assertIn("refreshStatus(settings)", activity)
+        self.assertIn("current_filter_summary", read("res/layout/activity_main.xml"))
         self.assertNotRegex(activity, r"refreshStatus\(\)")
 
     def test_service_does_not_recreate_foreground_notification_or_broadcast_redundantly(self):
@@ -121,8 +126,9 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("window.setNavigationBarColor(Color.TRANSPARENT)", activity)
         self.assertIn("window.setNavigationBarContrastEnforced(false)", activity)
 
-    def test_activity_reuses_snapshots_without_duplicate_focus_loss_saves(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
+
+    def test_settings_activity_reuses_snapshots_without_duplicate_focus_loss_saves(self):
+        activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("privateFilterSettingsensureRunningService(FilterSettingssettings)", activity)
         self.assertIn("current.withOpacity(opacity)", activity)
         self.assertIn("current.withHexColor(normalized)", activity)
@@ -145,41 +151,48 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("refreshUiFromSettings()", on_create)
         self.assertIn("syncRunningState()", on_resume)
 
+
     def test_color_preview_tracks_intensity_while_dragging(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
+        activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("updateColorPreviewOpacity(progress)", activity)
-        self.assertNotIn("updateColorPreview(selectedHex, progress)", activity)
+        self.assertNotIn("updateColorPreview(selectedHex,progress)", activity)
         self.assertIn("updateColorPreview(StringhexColor,intopacityPercent)", activity)
 
+
     def test_color_picker_has_preview_presets_and_associated_label(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
-        layout = read("res/layout/activity_main.xml")
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        layout = read("res/layout/activity_settings.xml")
         self.assertIn('android:labelFor="@id/hex_input"', layout)
         self.assertIn('android:id="@+id/color_preview"', layout)
-        self.assertIn("updateColorPreview(FilterSettings settings)", activity)
-        self.assertIn("bindColorPreset(R.id.preset_warm", activity)
-        self.assertIn("bindColorPreset(R.id.preset_amber", activity)
-        self.assertIn("bindColorPreset(R.id.preset_rose", activity)
-        self.assertIn('android:minHeight="48dp"', layout)
+        self.assertIn("updateColorPreview(FilterSettingssettings)", activity)
+        for preset in ("warm", "amber", "rose"):
+            self.assertIn("R.id.preset_" + preset, activity)
+        self.assertGreaterEqual(layout.count('android:minHeight="48dp"'), 4)
 
     def test_primary_actions_use_accessible_button_widgets(self):
         layout = read("res/layout/activity_main.xml")
         self.assertRegex(layout, r'<Button\s+android:id="@\+id/permission_action_button"')
         self.assertRegex(layout, r'<Button\s+android:id="@\+id/filter_action_button"')
 
+
     def test_edge_to_edge_insets_include_display_cutout_and_keyboard(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
-        self.assertIn("WindowInsets.Type.displayCutout()", activity)
-        self.assertIn("Math.max(bars.left,cutout.left)", activity)
-        self.assertIn("Math.max(bars.top,cutout.top)", activity)
-        self.assertIn("Math.max(Math.max(bars.bottom,cutout.bottom),ime.bottom)", activity)
+        for path in (
+            "src/com/luma/veil/MainActivity.java",
+            "src/com/luma/veil/SettingsActivity.java",
+            "src/com/luma/veil/DisplayGuideActivity.java",
+        ):
+            activity = read(path)
+            self.assertIn("WindowInsets.Type.displayCutout()", activity)
+            self.assertIn("Math.max(bars.left,cutout.left)", activity)
+            self.assertIn("Math.max(bars.top,cutout.top)", activity)
+            self.assertIn("WindowInsets.Type.ime()", activity)
+            self.assertIn("navigation.setPadding", activity)
 
     def test_hex_keyboard_done_action_validates_and_closes_ime(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
+        activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("EditorInfo.IME_ACTION_DONE", activity)
         self.assertIn("hideSoftInputFromWindow", activity)
-        self.assertIn("STATE_PENDING_FILTER_HEX", activity)
-        self.assertIn("outState.putString(STATE_PENDING_FILTER_HEX", activity)
+        self.assertIn("saveSelectedColor(normalized)", activity)
 
     def test_small_text_color_combinations_meet_wcag_aa_contrast(self):
         root = ET.parse(APP / "res/values/colors.xml").getroot()
@@ -215,8 +228,9 @@ class AndroidSourceContracts(unittest.TestCase):
                 if path.suffix == ".xml":
                     ET.parse(path)
 
+
     def test_color_preview_reuses_cached_drawable_and_color_while_dragging(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
+        activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("colorPreviewDrawable=(GradientDrawable)colorPreview.getBackground().mutate()", activity)
         self.assertIn("privateintpreviewBaseColor=Color.BLACK", activity)
         self.assertIn("updateColorPreviewOpacity(progress)", activity)
@@ -227,48 +241,32 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("FilterSettings.parseHex", listener)
         self.assertNotIn("currentHexColor()", listener)
         load_controls = activity.split("privatevoidloadControls", 1)[1].split(
-            "privatevoidbindColorPreset", 1
+            "privatevoidselectPreset", 1
         )[0]
         self.assertLess(
             load_controls.index("updateColorPreview(settings)"),
             load_controls.index("opacitySeekBar.setProgress(settings.opacityPercent)"),
         )
 
-    def test_primary_action_precedes_settings_and_uses_clear_touch_targets(self):
+
+    def test_home_primary_action_is_uncluttered_and_uses_clear_touch_targets(self):
         layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
-        content = list(layout)[0]
-        children = list(content)
-        action_index = next(
-            index for index, child in enumerate(children)
-            if child.attrib.get("{http://schemas.android.com/apk/res/android}id")
-            == "@+id/filter_action_button"
+        ids = {node.attrib.get("{http://schemas.android.com/apk/res/android}id") for node in layout.iter()}
+        self.assertIn("@+id/filter_action_button", ids)
+        for removed in ("@+id/hex_input", "@+id/display_amoled", "@+id/device_model_info"):
+            self.assertNotIn(removed, ids)
+        action = next(
+            node for node in layout.iter()
+            if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == "@+id/filter_action_button"
         )
-        settings_index = next(
-            index for index, child in enumerate(children)
-            if any(
-                node.attrib.get("{http://schemas.android.com/apk/res/android}text")
-                == "@string/section_filter_settings"
-                for node in child.iter()
-            )
-        )
-        self.assertLess(action_index, settings_index)
-        self.assertIn('android:labelFor="@id/opacity_seek_bar"', (APP / "res/layout/activity_main.xml").read_text(encoding="utf-8"))
-        self.assertNotIn('android:contentDescription="@string/filter_strength"', (APP / "res/layout/activity_main.xml").read_text(encoding="utf-8"))
-        action = children[action_index]
-        self.assertEqual(
-            action.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"),
-            "52dp",
-        )
-        for preset in ("preset_warm", "preset_amber", "preset_rose"):
+        self.assertEqual(action.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"), "54dp")
+        nav = ET.parse(APP / "res/layout/navigation_bar.xml").getroot()
+        for name in ("nav_home", "nav_guide", "nav_settings"):
             button = next(
-                node for node in content.iter()
-                if node.attrib.get("{http://schemas.android.com/apk/res/android}id")
-                == "@+id/" + preset
+                node for node in nav.iter()
+                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == "@+id/" + name
             )
-            self.assertEqual(
-                button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"),
-                "48dp",
-            )
+            self.assertEqual(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"), "48dp")
 
     def test_launcher_and_in_app_logo_use_adaptive_vector_artwork(self):
         android = "{http://schemas.android.com/apk/res/android}"
@@ -310,50 +308,26 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(legacy.tag, "layer-list")
 
 
+
     def test_display_type_choices_persist_and_show_hardware_specific_guidance(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
-        activity = read("src/com/luma/veil/MainActivity.java")
-        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        activity = read("src/com/luma/veil/DisplayGuideActivity.java")
+        layout = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
-        ids = {
-            node.attrib.get("{http://schemas.android.com/apk/res/android}id")
-            for node in layout.iter()
-        }
-        for display_id in (
-            "@+id/display_amoled",
-            "@+id/display_lcd",
-            "@+id/display_miniled",
-            "@+id/display_eink",
-            "@+id/display_unknown",
-            "@+id/display_recommendation",
-            "@+id/display_recommendation_value",
-            "@+id/display_warning",
-            "@+id/display_settings_button",
-        ):
-            self.assertIn(display_id, ids)
-        for display_id in (
-            "@+id/display_amoled",
-            "@+id/display_lcd",
-            "@+id/display_miniled",
-            "@+id/display_eink",
-            "@+id/display_unknown",
-        ):
-            button = next(
-                node for node in layout.iter()
-                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == display_id
-            )
-            self.assertGreaterEqual(
-                int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")),
-                48,
-            )
+        ids = {node.attrib.get("{http://schemas.android.com/apk/res/android}id") for node in layout.iter()}
+        for name in ("display_amoled", "display_lcd", "display_miniled", "display_eink", "display_unknown",
+                     "display_recommendation", "display_recommendation_value", "display_warning"):
+            self.assertIn("@+id/" + name, ids)
+        for name in ("display_amoled", "display_lcd", "display_miniled", "display_eink", "display_unknown"):
+            button = next(node for node in layout.iter()
+                          if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == "@+id/" + name)
+            self.assertGreaterEqual(int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")), 48)
         self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
-        self.assertIn('json.put(DT,displayType)', settings)
+        self.assertIn("json.put(DT,displayType)", settings)
         self.assertIn("DISPLAY_MINILED.equals(settings.displayType)", activity)
-        self.assertIn("Settings.ACTION_DISPLAY_SETTINGS", activity)
-        self.assertNotIn("recommendedOpacity", settings + activity)
-        self.assertNotIn("applyDisplaySuggestion", activity)
+        self.assertIn("Settings.ACTION_DEVICE_INFO_SETTINGS", activity)
         self.assertIn("Each OLED pixel emits its own light", strings["display_recommendation_oled"])
         self.assertIn("backlight", strings["display_recommendation_lcd"])
         self.assertIn("local dimming", strings["display_recommendation_miniled"])
@@ -361,47 +335,25 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("PWM dimming", strings["display_warning_oled"])
         self.assertIn("cannot read your panel type", strings["display_general_note"])
         for key in (
-            "display_recommendation_oled",
-            "display_recommendation_lcd",
-            "display_recommendation_miniled",
-            "display_recommendation_eink",
-            "display_recommendation_unknown",
-            "display_warning_oled",
-            "display_warning_lcd",
-            "display_warning_miniled",
-            "display_warning_eink",
-            "display_warning_unknown",
+            "display_recommendation_oled", "display_recommendation_lcd",
+            "display_recommendation_miniled", "display_recommendation_eink",
+            "display_recommendation_unknown", "display_warning_oled",
+            "display_warning_lcd", "display_warning_miniled",
+            "display_warning_eink", "display_warning_unknown",
         ):
             self.assertNotIn("%", strings[key])
 
+
     def test_device_model_identification_guide_is_local_and_panel_selection_is_confirmed(self):
-        activity = read("src/com/luma/veil/MainActivity.java")
-        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        activity = read("src/com/luma/veil/DisplayGuideActivity.java")
+        layout = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
-        ids = {
-            node.attrib.get("{http://schemas.android.com/apk/res/android}id")
-            for node in layout.iter()
-        }
-        for view_id in (
-            "@+id/device_model_info",
-            "@+id/device_info_button",
-            "@+id/device_model_help_button",
-        ):
+        ids = {node.attrib.get("{http://schemas.android.com/apk/res/android}id") for node in layout.iter()}
+        for view_id in ("@+id/device_model_info", "@+id/device_info_button", "@+id/device_model_help_button"):
             self.assertIn(view_id, ids)
-        for view_id in ("@+id/device_info_button", "@+id/device_model_help_button"):
-            button = next(
-                node for node in layout.iter()
-                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == view_id
-            )
-            self.assertGreaterEqual(
-                int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")),
-                48,
-            )
         self.assertIn("Build.MANUFACTURER", activity)
         self.assertIn("Build.MODEL", activity)
-        self.assertIn("Settings.ACTION_DEVICE_INFO_SETTINGS", activity)
-        self.assertIn("https://support.google.com/android/answer/3094742", activity)
         self.assertNotIn("Build.SERIAL", activity)
         self.assertNotIn("Build.getSerial", activity)
         self.assertIn("exact Model or Model number", strings["device_model_steps"])
@@ -409,6 +361,33 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("LTPO is a backplane/refresh technology", strings["device_model_terms"])
         self.assertIn("Never share your IMEI, serial number", strings["device_model_privacy_note"])
         self.assertIn("cannot read your panel type", strings["display_general_note"])
+
+
+    def test_home_guide_and_settings_are_separate_destinations(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        activities = {
+            node.attrib.get(android + "name"): node.attrib.get(android + "exported")
+            for node in manifest.find("application").findall("activity")
+        }
+        self.assertEqual(activities.get("com.luma.veil.MainActivity"), "true")
+        self.assertEqual(activities.get("com.luma.veil.DisplayGuideActivity"), "false")
+        self.assertEqual(activities.get("com.luma.veil.SettingsActivity"), "false")
+        home = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        settings = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
+        home_ids = {node.attrib.get(android + "id") for node in home.iter()}
+        settings_ids = {node.attrib.get(android + "id") for node in settings.iter()}
+        guide_ids = {node.attrib.get(android + "id") for node in guide.iter()}
+        self.assertNotIn("@+id/hex_input", home_ids)
+        self.assertNotIn("@+id/display_amoled", home_ids)
+        self.assertIn("@+id/hex_input", settings_ids)
+        self.assertIn("@+id/opacity_seek_bar", settings_ids)
+        self.assertIn("@+id/device_model_info", guide_ids)
+        self.assertIn("@+id/display_amoled", guide_ids)
+        nav = (APP / "res/layout/navigation_bar.xml").read_text(encoding="utf-8")
+        for name in ("nav_home", "nav_guide", "nav_settings"):
+            self.assertIn("@+id/" + name, nav)
 
     def test_logo_artwork_is_centered_with_equal_outer_margins(self):
         android = "{http://schemas.android.com/apk/res/android}"

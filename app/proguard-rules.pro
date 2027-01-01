@@ -8,6 +8,18 @@
     public void onRequestPermissionsResult(int, java.lang.String[], int[]);
 }
 
+-keep,allowoptimization class com.luma.veil.SettingsActivity {
+    public <init>();
+    protected void onCreate(android.os.Bundle);
+    protected void onResume();
+}
+
+-keep,allowoptimization class com.luma.veil.DisplayGuideActivity {
+    public <init>();
+    protected void onCreate(android.os.Bundle);
+    protected void onResume();
+}
+
 -keep,allowoptimization class com.luma.veil.OverlayService {
     public <init>();
     public void onCreate();
