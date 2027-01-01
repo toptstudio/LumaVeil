@@ -94,6 +94,9 @@ jobs:
           if [[ ! -x "$BUILD_TOOLS_DIR/aapt2" || ! -x "$BUILD_TOOLS_DIR/zipalign" || ! -x "$BUILD_TOOLS_DIR/apksigner" ]]; then
             MISSING+=("build-tools;$ANDROID_BUILD_TOOLS_VERSION")
           fi
+          if [[ -s app/baseline-prof.txt && ! -x "$SDK_ROOT/cmdline-tools/latest/bin/profgen" ]]; then
+            MISSING+=("cmdline-tools;latest")
+          fi
 
           if (( ${#MISSING[@]} > 0 )); then
             set +o pipefail
@@ -108,6 +111,9 @@ jobs:
           test -x "$BUILD_TOOLS_DIR/aapt2"
           test -x "$BUILD_TOOLS_DIR/zipalign"
           test -x "$BUILD_TOOLS_DIR/apksigner"
+          if [[ -s app/baseline-prof.txt ]]; then
+            test -x "$SDK_ROOT/cmdline-tools/latest/bin/profgen"
+          fi
 
       - name: Force-stage project-local Android and R8 JAR
         shell: bash
