@@ -433,8 +433,16 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(strings["home_filter_summary_default"], "38% strength")
         self.assertEqual(strings["home_filter_color_default"], "000000")
         self.assertNotIn("·", strings["home_filter_summary"])
-        self.assertLess(strings["home_settings_hint"].index("Display guide."),
-                        strings["home_settings_hint"].index("Settings."))
+        self.assertEqual(strings["home_settings_hint_guide"],
+                         "Check your panel guidance in Display guide.")
+        self.assertEqual(strings["home_settings_hint_settings"],
+                         "Change the filter colour or strength in Settings.")
+        nodes = list(layout.iter())
+        guide_hint_index = next(i for i, node in enumerate(nodes)
+                                if node.attrib.get(android + "id") == "@+id/home_settings_hint_guide")
+        settings_hint_index = next(i for i, node in enumerate(nodes)
+                                   if node.attrib.get(android + "id") == "@+id/home_settings_hint_settings")
+        self.assertLess(guide_hint_index, settings_hint_index)
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("getString(R.string.home_filter_summary,settings.opacityPercent)", activity)
         self.assertIn("filterColor.setText(settings.hexColor)", activity)
