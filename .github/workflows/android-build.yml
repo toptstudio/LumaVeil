@@ -1,3 +1,6 @@
+# Copyright (c) 2027 Topt Studio. All rights reserved.
+# See app/NOTICE.md for project copyright and third-party tool notices.
+
 name: Android Build and Security Review
 
 on:
@@ -20,7 +23,7 @@ permissions:
   security-events: write
 
 concurrency:
-  group: lumaveil-android-${{ github.ref }}
+  group: lumaveil-android-\${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -54,19 +57,19 @@ jobs:
           packages: "platform-tools"
           log-accepted-android-sdk-licenses: "false"
 
-      - name: Cache Android SDK platform JAR and R8
+      - name: Cache project-local Android platform and R8 JARs
         uses: actions/cache@v5
         with:
           path: |
-            ${{ env.ANDROID_HOME }}/platforms/android-${{ env.ANDROID_API_LEVEL }}/android.jar
+            app/toolchain/android.jar
             app/toolchain/r8.jar
-          key: ${{ runner.os }}-lumaveil-android-${{ env.ANDROID_API_LEVEL }}-r8-${{ env.R8_VERSION }}-v1
+          key: \${{ runner.os }}-lumaveil-toolchain-android-\${{ env.ANDROID_API_LEVEL }}-r8-\${{ env.R8_VERSION }}-v2
 
       - name: Install only missing Android SDK components
         shell: bash
         run: |
           set -Eeuo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-}}"
           [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root was not set." >&2; exit 1; }
 
           ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
@@ -80,11 +83,11 @@ jobs:
             MISSING+=("build-tools;$ANDROID_BUILD_TOOLS_VERSION")
           fi
 
-          if (( ${#MISSING[@]} > 0 )); then
+          if (( \${#MISSING[@]} > 0 )); then
             set +o pipefail
             yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null
             set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" --install "${MISSING[@]}"
+            sdkmanager --sdk_root="$SDK_ROOT" --install "\${MISSING[@]}"
           else
             echo "Reusing the preinstalled or cached Android SDK components."
           fi
@@ -93,6 +96,36 @@ jobs:
           test -x "$BUILD_TOOLS_DIR/aapt2"
           test -x "$BUILD_TOOLS_DIR/zipalign"
           test -x "$BUILD_TOOLS_DIR/apksigner"
+
+      - name: Force-stage project-local Android and R8 JARs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-}}"
+          [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root was not set." >&2; exit 1; }
+
+          mkdir -p app/toolchain
+
+          # Keep the SDK installation intact and overwrite the project-local copy.
+          SDK_ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
+          test -s "$SDK_ANDROID_JAR"
+          install -m 0644 "$SDK_ANDROID_JAR" app/toolchain/android.jar
+
+          # Restore the pinned R8 JAR into the same project-local toolchain folder.
+          R8_JAR="app/toolchain/r8.jar"
+          if [[ ! -s "$R8_JAR" ]]; then
+            R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
+            curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
+              "$R8_URL" -o "$R8_JAR.download"
+            test -s "$R8_JAR.download"
+            mv -f "$R8_JAR.download" "$R8_JAR"
+          fi
+
+          jar tf app/toolchain/android.jar >/dev/null
+          jar tf "$R8_JAR" >/dev/null
+          java -cp "$R8_JAR" com.android.tools.r8.R8 --version
+          echo "Project-local build JARs are ready:"
+          ls -lh app/toolchain/android.jar app/toolchain/r8.jar
 
       - name: Initialize CodeQL Java security analysis
         uses: github/codeql-action/init@v4
@@ -128,7 +161,7 @@ jobs:
 
       - name: Restore stable CI debug signing key when configured
         env:
-          LUMAVEIL_DEBUG_KEYSTORE_BASE64: ${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 }}
+          LUMAVEIL_DEBUG_KEYSTORE_BASE64: \${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -184,7 +217,7 @@ jobs:
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LumaVeil-Android-${{ github.sha }}
+          name: LumaVeil-Android-\${{ github.sha }}
           path: app/bin/LumaVeil-Android.apk
           if-no-files-found: error
           retention-days: 14

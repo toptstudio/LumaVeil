@@ -1,11 +1,24 @@
-# R8 toolchain
+# Local Android build toolchain
 
-Optional local/repository path for the pinned R8 build tool:
+Copyright (c) 2027 Topt Studio. All rights reserved for original LumaVeil project material. See [NOTICE.md](../NOTICE.md) for third-party notices.
 
-```text
+The build uses two project-local platform/compiler JARs:
+
+\`\`\`text
+app/toolchain/android.jar
 app/toolchain/r8.jar
-```
+\`\`\`
 
-Use R8 8.1.56 to match the build script. If this file is absent, `app/build.sh` downloads the official artifact from Google's Maven repository. The build can also use a different explicit path through the `R8_JAR` environment variable.
+- \`android.jar\` is copied from the installed Android SDK Platform 36 by the workflow and by \`build.sh\` when the SDK platform is available. The SDK's original file is left in place.
+- \`r8.jar\` is pinned to R8 8.1.56. The workflow restores it into this directory; \`build.sh\` downloads it from Google's Maven repository when it is missing.
+- Both JARs are ignored by Git. The workflow caches them in the project-local directory, but does not commit or upload the raw platform JARs as build artifacts.
 
-Do not put Android SDK platform files such as `android.jar` in this directory. The Android SDK is installed separately by Android Studio or the GitHub Actions workflow.
+Run the build from this directory with:
+
+\`\`\`bash
+bash build.sh
+\`\`\`
+
+A local Android SDK installation is still required for Build Tools 36.0.0 (\`aapt2\`, \`zipalign\`, and \`apksigner\`). Set \`ANDROID_SDK_ROOT\` or \`ANDROID_HOME\` if the SDK is not installed in a standard location. JDK 17+, \`curl\`, \`zip\`, and \`unzip\` are also required.
+
+The \`R8_JAR\` and \`ANDROID_JAR\` environment variables can override the default JAR paths.

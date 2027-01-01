@@ -19,11 +19,15 @@ The Android project lives directly in [app/](app/). This directory is the projec
 
 See [app/BUILD.md](app/BUILD.md) for local Android SDK build instructions.
 
-GitHub Actions automatically builds and verifies the APK on pushes and pull requests targeting `main`. You can also start a build manually from the repository's **Actions** tab. Download the signed APK from the successful workflow run's Artifacts section.
+GitHub Actions automatically builds and verifies the APK on pushes and pull requests targeting \`main\`. You can also start a build manually from the repository's **Actions** tab. Download the signed APK from the successful workflow run's Artifacts section.
 
-## R8
+## Project-local build JARs
 
-The optional R8 JAR path is [app/toolchain/r8.jar](app/toolchain/README.md). The build script downloads pinned R8 8.1.56 automatically when the JAR is not present. GitHub Actions caches R8 and the Android platform JAR to avoid repeatedly downloading them.
+The workflow caches and force-stages API 36 \`android.jar\` and pinned R8 8.1.56 in [app/toolchain/](app/toolchain/README.md). The local \`build.sh\` copies the platform JAR from an installed SDK and downloads R8 when either file is missing. Build Tools 36.0.0 and JDK 17+ are still required.
+
+## Copyright and third-party notices
+
+Original LumaVeil source and project materials are copyright Topt Studio. Android SDK and R8 are third-party build components and remain subject to their own terms. See [app/NOTICE.md](app/NOTICE.md).
 
 ## Current limitations
 
