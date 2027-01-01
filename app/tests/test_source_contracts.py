@@ -67,7 +67,10 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_state_schema_remains_compact_and_local(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
-        self.assertIn('private static final String H="H",O="O",OP="OP",R="R"', settings)
+        self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT"', settings)
+        self.assertIn("withDisplayType(Stringtype)", settings)
+        self.assertIn("recommendedOpacity(Stringtype)", settings)
+        self.assertIn("json.length()!=5", settings)
         self.assertIn('"luma-veil.json"', settings)
         self.assertNotIn("SharedPreferences", settings)
 
@@ -304,6 +307,58 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(fallback.tag, "layer-list")
         legacy = ET.parse(APP / "res/drawable/ic.xml").getroot()
         self.assertEqual(legacy.tag, "layer-list")
+
+
+    def test_display_type_choices_persist_and_offer_safe_recommendations(self):
+        settings = read("src/com/luma/veil/FilterSettings.java")
+        activity = read("src/com/luma/veil/MainActivity.java")
+        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        ids = {
+            node.attrib.get("{http://schemas.android.com/apk/res/android}id")
+            for node in layout.iter()
+        }
+        for display_id in (
+            "@+id/display_amoled",
+            "@+id/display_lcd",
+            "@+id/display_eink",
+            "@+id/display_unknown",
+            "@+id/display_recommendation",
+            "@+id/display_recommendation_value",
+            "@+id/display_apply_suggestion",
+        ):
+            self.assertIn(display_id, ids)
+        self.assertIn("DISPLAY_EINK.equals(normalizeDisplayType(type))?0:5", settings)
+        self.assertIn("withDisplayType(Stringtype)", settings)
+        self.assertIn('json.put(DT,displayType)', settings)
+        self.assertIn("applyDisplaySuggestion()", activity)
+        self.assertIn("updateDisplayGuide(settings)", activity)
+        self.assertIn("current.displayType", activity)
+        self.assertIn("refreshRunningService(next)", activity)
+
+    def test_logo_artwork_is_centered_with_equal_outer_margins(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        launcher = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
+        self.assertEqual(launcher.attrib[android + "viewportWidth"], "108")
+        self.assertEqual(launcher.attrib[android + "viewportHeight"], "108")
+        paths = {node.attrib.get(android + "name"): node.attrib.get(android + "pathData")
+                 for node in launcher.findall("path")}
+        self.assertEqual(set(paths), {"orb", "veil", "light"})
+        self.assertTrue(paths["orb"].startswith("M54,23"))
+        self.assertIn("85,54", paths["orb"])
+        self.assertIn("54,85", paths["orb"])
+        self.assertIn("23,54", paths["orb"])
+        self.assertTrue(paths["veil"].startswith("M28,54"))
+        self.assertIn("80,54", paths["veil"])
+        self.assertIn("54,72", paths["veil"])
+        self.assertTrue(paths["light"].startswith("M54,48.8"))
+
+        app_logo = ET.parse(APP / "res/drawable-v21/ic.xml").getroot()
+        app_paths = {node.attrib.get(android + "name"): node.attrib.get(android + "pathData")
+                     for node in app_logo.findall("path")}
+        self.assertTrue(app_paths["orb"].startswith("M24,7"))
+        self.assertIn("41,24", app_paths["orb"])
+        self.assertIn("24,41", app_paths["orb"])
+        self.assertTrue(app_paths["veil"].startswith("M10,24"))
 
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
