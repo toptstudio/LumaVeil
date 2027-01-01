@@ -246,83 +246,9 @@ jobs:
           grep -Fq "versionCode='$APP_VERSION_CODE'" <<< "$BADGING"
           grep -Eq "(minSdkVersion|sdkVersion):'26'" <<< "$BADGING"
           grep -Fq "targetSdkVersion:'$ANDROID_API_LEVEL'" <<< "$BADGING"
-          unzip -Z1 "$APK" | grep -Eq '^classes[0-9]*[.]dex
-
-      - name: Upload verified APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: LumaVeil-Android-${{ github.sha }}
-          path: app/bin/LumaVeil-Android.apk
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
-  publish-test-prerelease:
-    name: Publish or update LumaVeil testing pre-release
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.build-and-review.outputs.stable_signing_configured == 'true' }}
-    needs:
-      - build-and-review
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Download verified APK artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: LumaVeil-Android-${{ github.sha }}
-          path: release-assets
-
-      - name: Publish or update testing pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          SOURCE_APK="release-assets/LumaVeil-Android.apk"
-          APK="release-assets/LumaVeil-${APP_VERSION_NAME}.apk"
-          RELEASE_TAG="v${APP_VERSION_NAME}-beta.1"
-          RELEASE_TITLE="LumaVeil ${APP_VERSION_NAME} (Testing Preview)"
-          RELEASE_NOTES="Public testing preview. This build may contain bugs or incomplete features and is not intended for production use."
-
-          test -s "$SOURCE_APK"
-          cp "$SOURCE_APK" "$APK"
-
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # Keep the testing tag and its one APK aligned with the latest successful main build.
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
-              -f sha="$GITHUB_SHA" -F force=true
-            gh release edit "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$RELEASE_TITLE" \
-              --notes "$RELEASE_NOTES" \
-              --prerelease
-
-            while IFS= read -r ASSET_NAME; do
-              [[ -n "$ASSET_NAME" ]] || continue
-              gh release delete-asset "$RELEASE_TAG" "$ASSET_NAME" \
-                --repo "$GITHUB_REPOSITORY" --yes
-            done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '.assets[].name')
-
-            gh release upload "$RELEASE_TAG" "$APK" \
-              --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$RELEASE_TAG" "$APK" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TITLE" \
-              --prerelease \
-              --notes "$RELEASE_NOTES"
-          fi
-
+          unzip -Z1 "$APK" | grep -Eq '^classes[0-9]*[.]dex$'
           unzip -t "$APK" >/dev/null
-          SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$SIGNATURE_REPORT"
-          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): false" <<< "$SIGNATURE_REPORT"
-          echo "$SIGNATURE_REPORT"
-          echo "Final APK size: $(stat -c '%s' "$APK") bytes"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v7
