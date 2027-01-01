@@ -768,6 +768,18 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("lock screen is showing", strings["volume_shortcut_detail"])
         self.assertIn("enable this service yourself", strings["volume_shortcut_dialog_detail"].lower())
 
+    def test_explicit_apply_enables_filter_but_sticky_restart_requires_saved_on_state(self):
+        source = read("src/com/luma/veil/OverlayService.java")
+        start = source.split("publicintonStartCommand", 1)[1].split("privateFilterSettingssyncOverlayPermission", 1)[0]
+        self.assertIn("Stringaction=intent==null?null:intent.getAction()", start)
+        self.assertIn("if(ACTION_STOP.equals(action))", start)
+        self.assertIn("if(!settings.overlayPermissionGranted)", start)
+        self.assertIn("if(ACTION_APPLY.equals(action)){settings=settings.withEnabled(true);settings.save(this);}", start)
+        self.assertIn("elseif(!settings.enabled)", start)
+        permission_guard = start.split("if(ACTION_APPLY.equals(action))", 1)[0]
+        self.assertNotIn("||!settings.enabled", permission_guard)
+        self.assertIn("returnSTART_STICKY", start.split("try{startAsForeground", 1)[1])
+
     def test_overlay_retries_transient_failures_without_clearing_the_saved_running_flag(self):
         source = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("RECOVERY_DELAYS", source)
