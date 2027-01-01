@@ -68,7 +68,7 @@ public final class FilterSettings {
     }
 
     public void save(Context context) {
-        AtomicFile file = new AtomicFile(new File(context.getFilesDir(), FILE));
+        AtomicFile file = settingsFile(context);
         FileOutputStream out = null;
         try {
             JSONObject json = new JSONObject();
