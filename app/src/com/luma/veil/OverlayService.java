@@ -1,4 +1,4 @@
-package com.luma;
+package com.luma.veil;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -15,7 +15,6 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.IBinder;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -23,8 +22,6 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-import com.luma.veil.MainActivity;
-import com.luma.veil.R;
 
 public final class OverlayService extends Service {
     public static final String ACTION_APPLY = "com.luma.veil.action.APPLY";

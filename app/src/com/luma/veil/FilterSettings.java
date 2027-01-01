@@ -1,4 +1,4 @@
-package com.luma;
+package com.luma.veil;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -14,10 +14,15 @@ import java.io.IOException;
 import java.util.Locale;
 
 public final class FilterSettings {
-    private static final String FILE_NAME = "luma-veil.json";
-    private static final String DEFAULT_COLOR = "000000";
-    private static final int DEFAULT_OPACITY = 38;
-    private static final int MAX_JSON_BYTES = 1024;
+    private static final String FN = "luma-veil.json";
+    private static final String DC = "000000";
+    private static final int DO = 38;
+    private static final int MJB = 1024;
+
+    private static final String H = "H";
+    private static final String O = "O";
+    private static final String OP = "OP";
+    private static final String R = "R";
 
     public final String hexColor;
     public final int opacityPercent;
@@ -31,7 +36,7 @@ public final class FilterSettings {
         boolean overlayPermissionGranted
     ) {
         String normalized = normalizeHex(hexColor);
-        this.hexColor = normalized == null ? DEFAULT_COLOR : normalized;
+        this.hexColor = normalized == null ? DC : normalized;
         this.opacityPercent = clampOpacity(opacityPercent);
         this.enabled = enabled;
         this.overlayPermissionGranted = overlayPermissionGranted;
@@ -44,31 +49,46 @@ public final class FilterSettings {
             byte[] buffer = new byte[128];
             int count;
             while ((count = input.read(buffer)) != -1) {
-                if (output.size() + count > MAX_JSON_BYTES) {
-                    return defaults();
+                if (output.size() + count > MJB) {
+                    return restoreDefaults(context);
                 }
                 output.write(buffer, 0, count);
             }
 
             JSONObject json = new JSONObject(new String(output.toByteArray(), "UTF-8"));
-            return new FilterSettings(
-                json.optString("hex", DEFAULT_COLOR),
-                json.optInt("opacity", DEFAULT_OPACITY),
-                json.optInt("running", 0) == 1,
-                json.optInt("overlay_permission", 0) == 1
+            Object storedHex = json.opt(H);
+            String rawHex = storedHex instanceof String ? (String) storedHex : null;
+            String normalized = normalizeHex(rawHex);
+            int rawOpacity = json.optInt(O, DO);
+            FilterSettings result = new FilterSettings(
+                normalized,
+                rawOpacity,
+                json.optInt(R, 0) == 1,
+                json.optInt(OP, 0) == 1
             );
+
+            if (!json.has(H)
+                || normalized == null
+                || !normalized.equals(rawHex)
+                || !json.has(O)
+                || !json.has(OP)
+                || !json.has(R)
+                || result.opacityPercent != rawOpacity) {
+                result.save(context);
+            }
+            return result;
         } catch (Exception ignored) {
-            return defaults();
+            return restoreDefaults(context);
         }
     }
 
     public void save(Context context) {
         AtomicFile file = settingsFile(context);
         FileOutputStream output = null;
-        String json = "{\"hex\":\"" + hexColor
-            + "\",\"opacity\":" + opacityPercent
-            + ",\"overlay_permission\":" + (overlayPermissionGranted ? 1 : 0)
-            + ",\"running\":" + (enabled ? 1 : 0) + "}";
+        String json = "{\"H\":\"" + hexColor
+            + "\",\"O\":" + opacityPercent
+            + ",\"OP\":" + (overlayPermissionGranted ? 1 : 0)
+            + ",\"R\":" + (enabled ? 1 : 0) + "}";
 
         try {
             output = file.startWrite();
@@ -93,7 +113,7 @@ public final class FilterSettings {
 
     public static void setOverlayPermission(Context context, boolean granted) {
         FilterSettings current = load(context);
-        boolean hasFile = new File(context.getFilesDir(), FILE_NAME).isFile();
+        boolean hasFile = new File(context.getFilesDir(), FN).isFile();
         if (current.overlayPermissionGranted == granted && hasFile) {
             return;
         }
@@ -115,9 +135,7 @@ public final class FilterSettings {
         }
         for (int i = 0; i < digits.length(); i++) {
             char c = digits.charAt(i);
-            if (!((c >= '0' && c <= '9')
-                || (c >= 'A' && c <= 'F')
-                || (c >= 'a' && c <= 'f'))) {
+            if (!isHexDigit(c)) {
                 return null;
             }
         }
@@ -136,12 +154,24 @@ public final class FilterSettings {
         }
     }
 
+    private static boolean isHexDigit(char value) {
+        return (value >= '0' && value <= '9')
+            || (value >= 'A' && value <= 'F')
+            || (value >= 'a' && value <= 'f');
+    }
+
     private static AtomicFile settingsFile(Context context) {
-        return new AtomicFile(new File(context.getFilesDir(), FILE_NAME));
+        return new AtomicFile(new File(context.getFilesDir(), FN));
     }
 
     private static FilterSettings defaults() {
-        return new FilterSettings(DEFAULT_COLOR, DEFAULT_OPACITY, false, false);
+        return new FilterSettings(DC, DO, false, false);
+    }
+
+    private static FilterSettings restoreDefaults(Context context) {
+        FilterSettings value = defaults();
+        value.save(context);
+        return value;
     }
 
     private static int clampOpacity(int value) {

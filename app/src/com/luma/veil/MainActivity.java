@@ -28,9 +28,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 
-import com.luma.FilterSettings;
-import com.luma.OverlayService;
-import com.luma.OverlayCompat;
 
 public final class MainActivity extends Activity {
 
