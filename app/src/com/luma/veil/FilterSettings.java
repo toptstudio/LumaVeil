@@ -29,8 +29,12 @@ public final class FilterSettings {
         enabled = running && permission;
     }
 
+    private static AtomicFile settingsFile(Context context) {
+        return new AtomicFile(new File(context.getFilesDir(), FILE));
+    }
+
     public static FilterSettings load(Context context) {
-        AtomicFile file = new AtomicFile(new File(context.getFilesDir(), FILE));
+        AtomicFile file = settingsFile(context);
         try (FileInputStream in = file.openRead(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[256];
             int n;
@@ -102,7 +106,7 @@ public final class FilterSettings {
         FilterSettings current = load(context);
         boolean running = granted && current.enabled;
         if (current.overlayPermissionGranted == granted && current.enabled == running
-            && new File(context.getFilesDir(), FILE).isFile()) return;
+            && settingsFile(context).getBaseFile().isFile()) return;
         new FilterSettings(
             current.hexColor, current.opacityPercent, running, granted
         ).save(context);
