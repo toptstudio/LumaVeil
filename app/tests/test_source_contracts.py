@@ -472,6 +472,26 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(strings["status_permission_missing"],
                          "Display access is unavailable. Allow access to start the filter again.")
 
+
+    def test_overlay_permission_return_opens_the_app_settings_destination(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        settings_activity = read("src/com/luma/veil/SettingsActivity.java")
+        self.assertIn('STATE_AWAITING_OVERLAY_PERMISSION="awaiting_overlay_permission"', activity)
+        self.assertIn("savedInstanceState.getBoolean(STATE_AWAITING_OVERLAY_PERMISSION)", activity)
+        self.assertIn("outState.putBoolean(STATE_AWAITING_OVERLAY_PERMISSION,awaitingOverlayPermission)", activity)
+        self.assertIn("awaitingOverlayPermission=true", activity)
+        self.assertIn("Settings.ACTION_MANAGE_OVERLAY_PERMISSION", activity)
+        self.assertIn('Uri.parse("package:"+getPackageName())', activity)
+        self.assertIn("catch(RuntimeExceptionerror)", activity)
+        self.assertIn("if(awaitingOverlayPermission)", activity)
+        self.assertIn("if(settings.overlayPermissionGranted)navigate(SettingsActivity.class)", activity)
+        self.assertIn("syncRunningState()", activity)
+        self.assertIn("styleNavigation(navigation,R.id.nav_settings)", settings_activity)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertEqual(strings["toast_overlay_settings_unavailable"],
+                         "Android could not open overlay access settings for LumaVeil.")
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
