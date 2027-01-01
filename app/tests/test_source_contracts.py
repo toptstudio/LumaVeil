@@ -707,7 +707,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
 
 
-    def test_volume_key_safety_shortcut_is_opt_in_unlocked_only_and_does_not_read_screen(self):
+    def test_volume_key_safety_shortcut_is_opt_in_and_accepts_lock_screen_holds(self):
         android = "{http://schemas.android.com/apk/res/android}"
         manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
         service_node = next(
@@ -719,12 +719,14 @@ class AndroidSourceContracts(unittest.TestCase):
         config = ET.parse(APP / "res/xml/volume_safety_accessibility.xml").getroot()
         self.assertEqual(config.attrib.get(android + "canRequestFilterKeyEvents"), "true")
         self.assertEqual(config.attrib.get(android + "canRetrieveWindowContent"), "false")
+        self.assertIn("flagRequestFilterKeyEvents", config.attrib.get(android + "accessibilityFlags", ""))
         source = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         self.assertIn("KeyEvent.KEYCODE_VOLUME_UP", source)
         self.assertIn("KeyEvent.KEYCODE_VOLUME_DOWN", source)
         self.assertIn("handler.postDelayed(stopOnHold,HOLD_MS)", source)
-        self.assertIn("KeyguardManager", source)
-        self.assertIn("isKeyguardLocked()", source)
+        self.assertNotIn("KeyguardManager", source)
+        self.assertNotIn("isKeyguardLocked()", source)
+        self.assertIn("FilterSettings.load(this).enabled", source)
         self.assertIn("OverlayCompat.stopFilter(this)", source)
         self.assertIn("returnfalse", source)
         activity = read("src/com/luma/veil/SettingsActivity.java")
@@ -734,6 +736,20 @@ class AndroidSourceContracts(unittest.TestCase):
         ids = {node.attrib.get(android + "id") for node in settings_layout.iter()}
         self.assertIn("@+id/volume_shortcut_button", ids)
         self.assertIn("@+id/volume_shortcut_status", ids)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertIn("lock screen is showing", strings["volume_shortcut_detail"])
+        self.assertIn("enable this service yourself", strings["volume_shortcut_dialog_detail"].lower())
+
+    def test_service_teardown_preserves_json_running_state_unless_user_stopped_it(self):
+        source = read("src/com/luma/veil/OverlayService.java")
+        teardown = source.split("@OverridepublicvoidonDestroy()", 1)[1].split("@OverridepublicIBinder", 1)[0]
+        self.assertNotIn("withEnabled(false)", teardown)
+        self.assertNotIn("settings.save(this)", teardown)
+        self.assertIn("returnSTART_STICKY", source)
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("FilterSettings.setEnabled(context,false)", compat)
+        self.assertIn("context.stopService(newIntent(context,OverlayService.class))", compat)
 
 
 if __name__ == "__main__":
