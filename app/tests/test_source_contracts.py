@@ -241,6 +241,8 @@ class AndroidSourceContracts(unittest.TestCase):
             )
         )
         self.assertLess(action_index, settings_index)
+        self.assertIn('android:labelFor="@id/opacity_seek_bar"', (APP / "res/layout/activity_main.xml").read_text(encoding="utf-8"))
+        self.assertNotIn('android:contentDescription="@string/filter_strength"', (APP / "res/layout/activity_main.xml").read_text(encoding="utf-8"))
         action = children[action_index]
         self.assertEqual(
             action.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"),
