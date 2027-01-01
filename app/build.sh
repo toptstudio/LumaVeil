@@ -9,10 +9,11 @@ BUILD_DIR="$PROJECT_DIR/.build"
 GEN_DIR="$BUILD_DIR/gen"
 OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$GEN_DIR/dex"
+WORK_DIR="$BUILD_DIR/work"
 BIN_DIR="$PROJECT_DIR/bin"
 TOOLCHAIN_DIR="$PROJECT_DIR/toolchain"
-D8_VERSION="${D8_VERSION:-9.5.32}"
-D8_JAR="${D8_JAR:-$TOOLCHAIN_DIR/d8.jar}"
+R8_VERSION="${R8_VERSION:-9.5.32}"
+R8_JAR="${R8_JAR:-$TOOLCHAIN_DIR/r8.jar}"
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-37}"
 ANDROID_MIN_API_LEVEL="${ANDROID_MIN_API_LEVEL:-19}"
 ANDROID_PLATFORM_VERSION="${ANDROID_PLATFORM_VERSION:-37.0}"
@@ -85,34 +86,40 @@ if [[ ! -s "$KEYSTORE_PATH" ]]; then
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
-D8_VERSION_OUTPUT=""
-if [[ -s "$D8_JAR" ]]; then
-    D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1 || true)"
+R8_VERSION_OUTPUT=""
+if [[ -s "$R8_JAR" ]]; then
+    R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
 fi
-if [[ "$D8_VERSION_OUTPUT" != *"$D8_VERSION"* ]]; then
-    rm -f "$D8_JAR"
+if [[ "$R8_VERSION_OUTPUT" != *"$R8_VERSION"* ]]; then
+    rm -f "$R8_JAR"
 fi
-if [[ ! -s "$D8_JAR" ]]; then
-    D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$D8_VERSION/r8-$D8_VERSION.jar"
-    printf 'Downloading D8 %s to %s...\n' "$D8_VERSION" "$D8_JAR"
-    curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$D8_URL" -o "$D8_JAR.tmp"
-    [[ -s "$D8_JAR.tmp" ]] || fail "D8 download was empty."
-    mv -f "$D8_JAR.tmp" "$D8_JAR"
+if [[ ! -s "$R8_JAR" ]]; then
+    R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
+    printf 'Downloading R8 %s to %s...\n' "$R8_VERSION" "$R8_JAR"
+    curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$R8_URL" -o "$R8_JAR.tmp"
+    [[ -s "$R8_JAR.tmp" ]] || fail "R8 download was empty."
+    mv -f "$R8_JAR.tmp" "$R8_JAR"
 fi
 
-D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1)"
-[[ "$D8_VERSION_OUTPUT" == *"$D8_VERSION"* ]] || fail "D8 JAR version does not match the pinned version $D8_VERSION."
+R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
+[[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || fail "R8 JAR version does not match the pinned version $R8_VERSION."
 jar tf "$ANDROID_JAR" >/dev/null
 
-rm -rf "$BUILD_DIR" "$BIN_DIR"
-mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$BIN_DIR" "$BUILD_DIR/reports"
-printf '[0/6] Minify Java/XML sources and shrink unused resources\n'
-python3 "$PROJECT_DIR/minify.py" --app-root "$PROJECT_DIR"
 
-printf '[1/6] Compile Android resources\n'
-"$AAPT2" compile --dir "$PROJECT_DIR/res" -o "$GEN_DIR/compiled-res.zip"
+rm -rf "$BUILD_DIR" "$BIN_DIR"
+mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$WORK_DIR" "$BIN_DIR" "$BUILD_DIR/reports"
+cp -a "$PROJECT_DIR/src" "$WORK_DIR/src"
+cp -a "$PROJECT_DIR/res" "$WORK_DIR/res"
+cp "$PROJECT_DIR/AndroidManifest.xml" "$WORK_DIR/AndroidManifest.xml"
+
+printf '[0/7] Prepare isolated, minified build sources\n'
+python3 "$PROJECT_DIR/minify.py" --app-root "$WORK_DIR"
+printf 'Original Java/XML sources are untouched.\n'
+
+printf '[1/7] Compile Android resources\n'
+"$AAPT2" compile --dir "$WORK_DIR/res" -o "$GEN_DIR/compiled-res.zip"
 "$AAPT2" link -I "$ANDROID_JAR" \
-    --manifest "$PROJECT_DIR/AndroidManifest.xml" \
+    --manifest "$WORK_DIR/AndroidManifest.xml" \
     --java "$GEN_DIR" \
     --min-sdk-version "$ANDROID_MIN_API_LEVEL" \
     --target-sdk-version "$ANDROID_API_LEVEL" \
@@ -121,7 +128,7 @@ printf '[1/6] Compile Android resources\n'
     -o "$BIN_DIR/resources.apk" \
     "$GEN_DIR/compiled-res.zip"
 
-printf '[2/6] Optimize compiled Android resources\n'
+printf '[2/7] Optimize compiled Android resources\n'
 OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
 "$AAPT2" optimize \
     --enable-compact-entries \
@@ -133,24 +140,26 @@ OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
     "$BIN_DIR/resources.apk"
 [[ -s "$OPTIMIZED_RES_APK" ]] || fail "AAPT2 resource optimization produced no output."
 
-printf '[3/6] Compile Java sources\n'
-mapfile -d '' JAVA_SOURCES < <(find "$PROJECT_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
+printf '[3/7] Compile Java sources\n'
+mapfile -d '' JAVA_SOURCES < <(find "$WORK_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
 [[ "${#JAVA_SOURCES[@]}" -gt 0 ]] || fail "No Java source files found."
 javac -g:none -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
     -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
 
-printf '[4/6] Convert bytecode to DEX with D8\n'
+printf '[4/7] Shrink, optimize and convert bytecode with R8\n'
 mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
 [[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
-java -Xmx1024m -cp "$D8_JAR" com.android.tools.r8.D8 \
+java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
     --release --lib "$ANDROID_JAR" --min-api "$ANDROID_MIN_API_LEVEL" \
+    --pg-conf "$PROJECT_DIR/proguard-rules.pro" \
+    --pg-map-output "$BUILD_DIR/reports/r8-mapping.txt" \
     --output "$DEX_DIR" "${CLASS_FILES[@]}"
 
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
-[[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "D8 did not produce DEX output."
+[[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
 python3 "$PROJECT_DIR/verify_dex.py" "${DEX_FILES[@]}"
 
-printf '[5/6] Package and ultra-compress APK\n'
+printf '[5/7] Package and ultra-compress APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"
 cp "$OPTIMIZED_RES_APK" "$UNSIGNED_APK"
 
@@ -181,7 +190,7 @@ ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 "$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
 "$ZIPALIGN" -c -v 4 "$ALIGNED_APK" >/dev/null
 
-printf '[6/6] Sign and verify APK\n'
+printf '[6/7] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
     --v1-signing-enabled true \
@@ -209,3 +218,5 @@ unzip -Z1 "$SIGNED_APK" | grep -Eq '^classes[0-9]*[.]dex$' || fail "Signed APK c
 
 printf '\nBUILD SUCCESS\nSigned APK: %s\n' "$SIGNED_APK"
 printf 'APK size: %s bytes\n' "$(stat -c '%s' "$SIGNED_APK")"
+printf 'DEX total: %s bytes\n' "$(cat "${DEX_FILES[@]}" | wc -c)"
+printf 'R8 mapping: %s\n' "$BUILD_DIR/reports/r8-mapping.txt"
