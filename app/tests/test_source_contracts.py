@@ -1,9 +1,7 @@
-import re
 import unittest
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
-ROOT = APP.parent
 
 
 def read(path):
@@ -18,7 +16,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("InputFilter[] existingFilters = hexInput.getFilters()", activity)
         self.assertIn("System.arraycopy(existingFilters", activity)
         self.assertIn('android:maxLength="6"', layout)
-        self.assertNotRegex(activity, r"new (?:LinearLayout|TextView|EditText|SeekBar)\\s*\\(")
+        self.assertNotRegex(activity, r"new (?:LinearLayout|TextView|EditText|SeekBar)\s*\(")
 
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
         service = read("src/com/luma/veil/OverlayService.java")
@@ -53,7 +51,7 @@ class AndroidSourceContracts(unittest.TestCase):
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
-            self.assertNotRegex(content, r"\\b(?:android\\.util\\.)?Log\\.(?:v|d|i|w|e|wtf)\\s*\\(")
+            self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
 
 
 if __name__ == "__main__":
