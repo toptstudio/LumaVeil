@@ -158,17 +158,16 @@ RESOURCE_TABLE_BACKUP="$BUILD_DIR/resources.arsc"
 unzip -p "$UNSIGNED_APK" resources.arsc > "$RESOURCE_TABLE_BACKUP"
 [[ -s "$RESOURCE_TABLE_BACKUP" ]] || fail "The compiled resource table is missing."
 
+for dex_file in "${DEX_FILES[@]}"; do
+    (cd "$DEX_DIR" && zip -9 -X -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
+done
+
 if command -v advzip >/dev/null 2>&1; then
-    printf 'Recompressing resource APK entries with Zopfli (level 4, %s iterations)\n' "$APK_COMPRESSION_ITERATIONS"
+    printf 'Recompressing APK entries with Zopfli (level 4, %s iterations)\n' "$APK_COMPRESSION_ITERATIONS"
     advzip -z -4 -i "$APK_COMPRESSION_ITERATIONS" "$UNSIGNED_APK"
 else
-    printf 'advzip is unavailable; keeping AAPT2 resource compression.\n'
+    printf 'advzip is unavailable; using ZIP maximum DEFLATE compression.\n'
 fi
-
-for dex_file in "${DEX_FILES[@]}"; do
-    # Keep DEX uncompressed so Android can map the aligned entry from the APK.
-    (cd "$DEX_DIR" && zip -0 -X -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
-done
 
 (
     cd "$BUILD_DIR"
@@ -177,12 +176,6 @@ done
 
 RESOURCE_TABLE_METHOD="$(unzip -lv "$UNSIGNED_APK" | awk '$NF == "resources.arsc" { print $2; found = 1 } END { if (!found) exit 1 }')"
 [[ "$RESOURCE_TABLE_METHOD" == "Stored" ]] || fail "resources.arsc must remain uncompressed."
-
-for dex_file in "${DEX_FILES[@]}"; do
-    dex_name="$(basename -- "$dex_file")"
-    dex_method="$(unzip -lv "$UNSIGNED_APK" | awk -v entry="$dex_name" '$NF == entry { print $2; found = 1 } END { if (!found) exit 1 }')"
-    [[ "$dex_method" == "Stored" ]] || fail "$dex_name must remain uncompressed for direct APK mapping."
-done
 
 ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 "$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
