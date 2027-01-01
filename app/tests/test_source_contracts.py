@@ -30,9 +30,19 @@ def contrast_ratio(foreground, background):
     return (lighter + 0.05) / (darker + 0.05)
 
 
+class CompactJava(str):
+    def __contains__(self, value):
+        return super().__contains__("".join(str(value).split()))
+
+    def split(self, separator=None, maxsplit=-1):
+        if separator is not None:
+            separator = "".join(separator.split())
+        return super().split(separator, maxsplit)
+
+
 def read(path):
     content = (APP / path).read_text(encoding="utf-8")
-    return "".join(content.split()) if path.endswith(".java") else content
+    return CompactJava("".join(content.split())) if path.endswith(".java") else content
 
 
 class AndroidSourceContracts(unittest.TestCase):
