@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +15,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -28,21 +30,40 @@ import studio.topt.lumaveil.overlay.OverlayService;
 import studio.topt.lumaveil.theme.ThemeModeDetector;
 
 public final class MainActivity extends Activity {
+    private static final int BACKGROUND = Color.rgb(4, 6, 9);
+    private static final int SURFACE = Color.rgb(15, 18, 23);
+    private static final int SURFACE_RAISED = Color.rgb(23, 28, 35);
+    private static final int BORDER = Color.rgb(34, 40, 49);
+    private static final int PRIMARY_TEXT = Color.rgb(245, 246, 248);
+    private static final int SECONDARY_TEXT = Color.rgb(162, 171, 184);
+    private static final int ACCENT = Color.rgb(235, 174, 104);
+    private static final int ACCENT_TRACK = Color.rgb(75, 51, 30);
+
     private EditText hexInput;
     private SeekBar opacitySeekBar;
     private TextView opacityValue;
     private Switch autoThemeSwitch;
     private TextView statusTitle;
     private TextView statusDetail;
+    private LinearLayout permissionCard;
     private boolean suppressControlEvents;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Window window = getWindow();
-        window.setStatusBarColor(Color.rgb(11, 14, 20));
-        window.setNavigationBarColor(Color.rgb(11, 14, 20));
+        window.setStatusBarColor(BACKGROUND);
+        window.setNavigationBarColor(BACKGROUND);
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
         buildScreen();
         loadControls();
         refreshStatus();
@@ -57,105 +78,128 @@ public final class MainActivity extends Activity {
     private void buildScreen() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(24), dp(20), dp(32));
-        page.setBackgroundColor(Color.rgb(11, 14, 20));
+        page.setPadding(dp(20), dp(22), dp(20), dp(28));
+        page.setBackgroundColor(BACKGROUND);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setClipToPadding(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setBackgroundColor(BACKGROUND);
         scroll.addView(page);
         setContentView(scroll);
 
-        page.addView(label("LumaVeil", 30, Color.WHITE, true));
-        page.addView(label("A calmer display after dark.", 14, Color.rgb(164, 174, 190)));
+        if (Build.VERSION.SDK_INT >= 30) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets systemBars = insets.getInsets(WindowInsets.Type.systemBars());
+                Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                view.setPadding(
+                    systemBars.left,
+                    systemBars.top,
+                    systemBars.right,
+                    Math.max(systemBars.bottom, ime.bottom)
+                );
+                return insets;
+            });
+            scroll.requestApplyInsets();
+        }
+
+        TextView eyebrow = label("DARK DISPLAY COMFORT", 11, ACCENT, true);
+        eyebrow.setLetterSpacing(0.12f);
+        page.addView(eyebrow);
+        page.addView(space(6));
+        page.addView(label("LumaVeil", 30, PRIMARY_TEXT, true));
+        page.addView(space(3));
+        page.addView(label("A softer screen for quieter evenings.", 14, SECONDARY_TEXT));
         page.addView(space(20));
 
         LinearLayout statusCard = card();
-        statusTitle = label("Filter is off", 17, Color.WHITE, true);
+        statusTitle = label("Filter is off", 16, PRIMARY_TEXT, true);
         statusDetail = label(
-            "Grant display permission to place a filter over other apps.",
+            "Choose your tint and intensity, then turn the filter on.",
             13,
-            Color.rgb(164, 174, 190)
+            SECONDARY_TEXT
         );
         statusCard.addView(statusTitle);
         statusCard.addView(space(5));
         statusCard.addView(statusDetail);
         page.addView(statusCard);
-        page.addView(space(14));
+        page.addView(space(12));
 
-        LinearLayout permissionCard = card();
-        permissionCard.addView(label("Display permission", 17, Color.WHITE, true));
-        permissionCard.addView(space(5));
+        permissionCard = card();
+        permissionCard.addView(label("Display access needed", 15, PRIMARY_TEXT, true));
+        permissionCard.addView(space(4));
         permissionCard.addView(label(
-            "Android requires your approval before LumaVeil can draw a transparent filter over other apps.",
+            "Allow LumaVeil to appear over other apps so the screen tint can work.",
             13,
-            Color.rgb(164, 174, 190)
+            SECONDARY_TEXT
         ));
-        permissionCard.addView(space(12));
-        permissionCard.addView(actionButton("Grant overlay permission", true, this::openOverlayPermissionSettings));
+        permissionCard.addView(space(11));
+        permissionCard.addView(actionButton(
+            "Allow display access",
+            true,
+            this::openOverlayPermissionSettings
+        ));
         page.addView(permissionCard);
-        page.addView(space(14));
+        page.addView(space(12));
 
-        LinearLayout colorCard = card();
-        colorCard.addView(label("Filter color", 17, Color.WHITE, true));
-        colorCard.addView(space(5));
-        colorCard.addView(label(
-            "Choose a tint or enter a custom six-digit HEX color.",
-            13,
-            Color.rgb(164, 174, 190)
-        ));
-        colorCard.addView(space(10));
+        LinearLayout settingsCard = card();
+        settingsCard.addView(label("FILTER SETTINGS", 11, ACCENT, true));
+        settingsCard.addView(space(14));
+        settingsCard.addView(label("Color", 15, PRIMARY_TEXT, true));
+        settingsCard.addView(space(7));
 
         hexInput = new EditText(this);
         hexInput.setSingleLine(true);
         hexInput.setInputType(InputType.TYPE_CLASS_TEXT);
         hexInput.setHint("#FF8C42");
-        hexInput.setHintTextColor(Color.rgb(112, 122, 139));
-        hexInput.setTextColor(Color.WHITE);
-        hexInput.setTextSize(16f);
-        hexInput.setPadding(dp(14), dp(12), dp(14), dp(12));
-        hexInput.setBackground(rounded(Color.rgb(27, 34, 46), dp(12)));
-        colorCard.addView(hexInput, new LinearLayout.LayoutParams(
+        hexInput.setHintTextColor(Color.rgb(105, 115, 128));
+        hexInput.setTextColor(PRIMARY_TEXT);
+        hexInput.setTextSize(15f);
+        hexInput.setPadding(dp(14), dp(11), dp(14), dp(11));
+        hexInput.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
+        hexInput.setContentDescription("Custom filter HEX color");
+        settingsCard.addView(hexInput, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(52)
+            dp(48)
         ));
-        colorCard.addView(space(10));
+        settingsCard.addView(space(9));
 
         LinearLayout presetRow = new LinearLayout(this);
         presetRow.setOrientation(LinearLayout.HORIZONTAL);
         presetRow.setGravity(Gravity.CENTER_VERTICAL);
         presetRow.addView(actionButton("Amber", false, () -> selectPreset("#FF8C42")), weightedParams());
-        presetRow.addView(spaceHorizontal(8));
+        presetRow.addView(spaceHorizontal(7));
         presetRow.addView(actionButton("Sepia", false, () -> selectPreset("#A87950")), weightedParams());
-        presetRow.addView(spaceHorizontal(8));
+        presetRow.addView(spaceHorizontal(7));
         presetRow.addView(actionButton("Deep red", false, () -> selectPreset("#8B3434")), weightedParams());
-        colorCard.addView(presetRow);
-        page.addView(colorCard);
-        page.addView(space(14));
+        settingsCard.addView(presetRow);
+        settingsCard.addView(divider());
+        settingsCard.addView(space(13));
 
-        LinearLayout opacityCard = card();
-        LinearLayout opacityHeader = new LinearLayout(this);
-        opacityHeader.setOrientation(LinearLayout.HORIZONTAL);
-        opacityHeader.setGravity(Gravity.CENTER_VERTICAL);
-        opacityHeader.addView(
-            label("Filter intensity", 17, Color.WHITE, true),
+        LinearLayout intensityHeader = new LinearLayout(this);
+        intensityHeader.setOrientation(LinearLayout.HORIZONTAL);
+        intensityHeader.setGravity(Gravity.CENTER_VERTICAL);
+        intensityHeader.addView(
+            label("Intensity", 15, PRIMARY_TEXT, true),
             new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         );
-        opacityValue = label("38%", 15, Color.rgb(240, 180, 107), true);
-        opacityHeader.addView(opacityValue);
-        opacityCard.addView(opacityHeader);
-        opacityCard.addView(space(5));
-        opacityCard.addView(label(
-            "Adjust the overlay strength. The maximum is limited to preserve reliable touch-through behavior.",
-            13,
-            Color.rgb(164, 174, 190)
+        opacityValue = label("38%", 14, ACCENT, true);
+        intensityHeader.addView(opacityValue);
+        settingsCard.addView(intensityHeader);
+        settingsCard.addView(space(3));
+        settingsCard.addView(label(
+            "Keep it gentle or make the tint stronger.",
+            12,
+            SECONDARY_TEXT
         ));
-        opacityCard.addView(space(8));
 
         opacitySeekBar = new SeekBar(this);
         opacitySeekBar.setMax(80);
-        opacitySeekBar.setProgressTintList(ColorStateList.valueOf(Color.rgb(240, 180, 107)));
-        opacitySeekBar.setThumbTintList(ColorStateList.valueOf(Color.rgb(255, 213, 157)));
+        opacitySeekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        opacitySeekBar.setThumbTintList(ColorStateList.valueOf(Color.rgb(255, 219, 177)));
+        opacitySeekBar.setProgressBackgroundTintList(ColorStateList.valueOf(BORDER));
+        opacitySeekBar.setContentDescription("Filter intensity");
         opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -180,25 +224,45 @@ public final class MainActivity extends Activity {
                 refreshRunningService();
             }
         });
-        opacityCard.addView(opacitySeekBar);
-        page.addView(opacityCard);
-        page.addView(space(14));
+        settingsCard.addView(opacitySeekBar);
+        settingsCard.addView(divider());
+        settingsCard.addView(space(11));
 
-        LinearLayout behaviorCard = card();
-        behaviorCard.addView(label("Automatic theme awareness", 17, Color.WHITE, true));
-        behaviorCard.addView(space(5));
-        behaviorCard.addView(label(
-            "Pause the tint when Android itself is using dark mode. This version follows the system theme, not each app's individual appearance.",
-            13,
-            Color.rgb(164, 174, 190)
+        LinearLayout themeRow = new LinearLayout(this);
+        themeRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout themeText = new LinearLayout(this);
+        themeText.setOrientation(LinearLayout.VERTICAL);
+        themeText.addView(label("Respect dark theme", 14, PRIMARY_TEXT, true));
+        themeText.addView(space(3));
+        themeText.addView(label(
+            "Pause the tint while Android dark mode is on.",
+            12,
+            SECONDARY_TEXT
         ));
-        behaviorCard.addView(space(8));
+        themeRow.addView(themeText, new LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        ));
 
         autoThemeSwitch = new Switch(this);
-        autoThemeSwitch.setText("Follow Android system theme");
-        autoThemeSwitch.setTextColor(Color.WHITE);
-        autoThemeSwitch.setTextSize(14f);
-        autoThemeSwitch.setThumbTintList(ColorStateList.valueOf(Color.rgb(240, 180, 107)));
+        autoThemeSwitch.setShowText(false);
+        autoThemeSwitch.setTextOn("");
+        autoThemeSwitch.setTextOff("");
+        int[][] switchStates = new int[][] {
+            new int[] { android.R.attr.state_checked },
+            new int[] {}
+        };
+        autoThemeSwitch.setThumbTintList(new ColorStateList(
+            switchStates,
+            new int[] { ACCENT, Color.rgb(178, 185, 194) }
+        ));
+        autoThemeSwitch.setTrackTintList(new ColorStateList(
+            switchStates,
+            new int[] { ACCENT_TRACK, Color.rgb(54, 62, 73) }
+        ));
+        autoThemeSwitch.setContentDescription("Respect Android dark theme");
         autoThemeSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (suppressControlEvents) return;
             FilterSettings current = FilterSettings.load(MainActivity.this);
@@ -211,28 +275,35 @@ public final class MainActivity extends Activity {
             refreshRunningService();
             refreshStatus();
         });
-        behaviorCard.addView(autoThemeSwitch);
-        page.addView(behaviorCard);
+        themeRow.addView(autoThemeSwitch);
+        settingsCard.addView(themeRow);
+        page.addView(settingsCard);
         page.addView(space(14));
 
-        LinearLayout actionsCard = card();
-        actionsCard.addView(label("Quick controls", 17, Color.WHITE, true));
-        actionsCard.addView(space(10));
-        actionsCard.addView(actionButton("Apply and enable filter", true, this::applyFilter));
-        actionsCard.addView(space(8));
-        actionsCard.addView(actionButton("Turn off filter", false, this::stopFilter));
-        page.addView(actionsCard);
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionRow.setGravity(Gravity.CENTER_VERTICAL);
+        actionRow.addView(actionButton(
+            "Turn on filter",
+            true,
+            this::applyFilter
+        ), new LinearLayout.LayoutParams(0, dp(48), 1.35f));
+        actionRow.addView(spaceHorizontal(9));
+        actionRow.addView(actionButton(
+            "Turn off",
+            false,
+            this::stopFilter
+        ), new LinearLayout.LayoutParams(0, dp(48), 0.85f));
+        page.addView(actionRow);
         page.addView(space(14));
 
-        LinearLayout noteCard = card();
-        noteCard.addView(label("About smart filtering", 16, Color.WHITE, true));
-        noteCard.addView(space(5));
-        noteCard.addView(label(
-            "This starter applies a transparent color layer. Text-aware background replacement and per-app visual detection are planned separately and will require an explicit screen-capture flow. LumaVeil does not upload screen contents.",
-            13,
-            Color.rgb(164, 174, 190)
-        ));
-        page.addView(noteCard);
+        TextView note = label(
+            "Color overlay only. Smart text and background separation is not available yet. Screen content stays on your device.",
+            11,
+            Color.rgb(126, 136, 150)
+        );
+        note.setGravity(Gravity.CENTER);
+        page.addView(note);
     }
 
     private void loadControls() {
@@ -252,7 +323,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Grant display permission first.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Allow display access first.", Toast.LENGTH_LONG).show();
             openOverlayPermissionSettings();
             return;
         }
@@ -266,14 +337,14 @@ public final class MainActivity extends Activity {
         ).save(this);
         startOverlayService(OverlayService.ACTION_APPLY);
         refreshStatus();
-        Toast.makeText(this, "LumaVeil filter enabled.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "LumaVeil is on.", Toast.LENGTH_SHORT).show();
     }
 
     private void stopFilter() {
         FilterSettings.setEnabled(this, false);
         stopService(new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_STOP));
         refreshStatus();
-        Toast.makeText(this, "LumaVeil filter turned off.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Filter turned off.", Toast.LENGTH_SHORT).show();
     }
 
     private void refreshRunningService() {
@@ -304,33 +375,35 @@ public final class MainActivity extends Activity {
 
     private void selectPreset(String hex) {
         hexInput.setText(hex);
-        Toast.makeText(this, "Preset selected. Tap Apply to enable it.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Color selected. Turn on the filter to apply it.", Toast.LENGTH_SHORT).show();
     }
 
     private void refreshStatus() {
         FilterSettings settings = FilterSettings.load(this);
         boolean hasPermission = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
+
         if (!hasPermission) {
-            statusTitle.setText("Permission required");
-            statusDetail.setText("Allow display over other apps to use the floating filter.");
+            statusTitle.setText("Display access needed");
+            statusDetail.setText("Allow display over other apps to use the screen tint.");
         } else if (!settings.enabled) {
             statusTitle.setText("Filter is off");
-            statusDetail.setText("Choose a color and intensity, then apply the filter.");
+            statusDetail.setText("Set your preferred color and intensity, then turn it on.");
         } else if (settings.followSystemTheme && ThemeModeDetector.isSystemDark(this)) {
-            statusTitle.setText("Standby · system dark mode");
-            statusDetail.setText("The color layer is paused because Android is already in dark mode. The floating L control remains available.");
+            statusTitle.setText("Paused in dark mode");
+            statusDetail.setText("Android dark mode is active, so the tint is paused.");
         } else {
-            statusTitle.setText("Filter is active");
-            statusDetail.setText("Your selected color layer is displayed over other apps.");
+            statusTitle.setText("Filter is on");
+            statusDetail.setText("Your selected color is gently layered over other apps.");
         }
     }
 
     private LinearLayout card() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        card.setBackground(rounded(Color.rgb(20, 26, 37), dp(18)));
-        return card;
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(16), dp(16), dp(16));
+        panel.setBackground(rounded(SURFACE, dp(18), BORDER));
+        return panel;
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -338,6 +411,7 @@ public final class MainActivity extends Activity {
         text.setText(value);
         text.setTextSize(size);
         text.setTextColor(color);
+        text.setIncludeFontPadding(false);
         if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         text.setLineSpacing(dp(2), 1f);
         return text;
@@ -351,29 +425,49 @@ public final class MainActivity extends Activity {
         TextView button = new TextView(this);
         button.setText(title);
         button.setTextSize(13f);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(10), dp(12), dp(10), dp(12));
-        button.setTextColor(primary ? Color.rgb(26, 25, 29) : Color.rgb(242, 220, 192));
+        button.setMinHeight(dp(42));
+        button.setPadding(dp(9), dp(10), dp(9), dp(10));
+        button.setTextColor(primary ? Color.rgb(28, 22, 16) : PRIMARY_TEXT);
         button.setBackground(rounded(
-            primary ? Color.rgb(240, 180, 107) : Color.rgb(39, 47, 61),
-            dp(12)
+            primary ? ACCENT : SURFACE_RAISED,
+            dp(12),
+            primary ? ACCENT : BORDER
         ));
         button.setClickable(true);
         button.setFocusable(true);
+        button.setContentDescription(title);
         button.setOnClickListener(view -> action.run());
         return button;
     }
 
-    private GradientDrawable rounded(int color, int radius) {
+    private View divider() {
+        View line = new View(this);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(1)
+        );
+        params.topMargin = dp(13);
+        line.setLayoutParams(params);
+        line.setBackgroundColor(BORDER);
+        return line;
+    }
+
+    private GradientDrawable rounded(int color, int radius, int borderColor) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);
+        drawable.setStroke(dp(1), borderColor);
         return drawable;
     }
 
     private View space(int heightDp) {
         View view = new View(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(1, dp(heightDp)));
+        view.setLayoutParams(new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(heightDp)
+        ));
         return view;
     }
 
