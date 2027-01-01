@@ -26,7 +26,6 @@ import android.widget.TextView;
 import studio.topt.lumaveil.MainActivity;
 import studio.topt.lumaveil.R;
 import studio.topt.lumaveil.data.FilterSettings;
-import studio.topt.lumaveil.theme.ThemeModeDetector;
 
 public final class OverlayService extends Service {
     public static final String ACTION_APPLY = "studio.topt.lumaveil.action.APPLY";
@@ -34,7 +33,6 @@ public final class OverlayService extends Service {
     public static final String ACTION_STOP = "studio.topt.lumaveil.action.STOP";
 
     private static final int NOTIFICATION_ID = 41;
-    private static final int MAX_OPACITY_PERCENT = 80;
 
     private WindowManager windowManager;
     private View filterView;
@@ -143,8 +141,7 @@ public final class OverlayService extends Service {
         }
 
         ensureBubbleWindow();
-        boolean pauseForSystemDark = settings.followSystemTheme && ThemeModeDetector.isSystemDark(this);
-        if (pauseForSystemDark || settings.opacityPercent == 0) {
+        if (settings.opacityPercent == 0) {
             removeFilterWindow();
         } else {
             showOrUpdateFilter(settings);
@@ -181,7 +178,9 @@ public final class OverlayService extends Service {
     }
 
     private void ensureBubbleWindow() {
-        if (bubbleView != null) return;
+        if (bubbleView != null) {
+            return;
+        }
 
         final TextView bubble = new TextView(this);
         bubble.setText("L");
@@ -256,7 +255,9 @@ public final class OverlayService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        if (!moved) touchedView.performClick();
+                        if (!moved) {
+                            touchedView.performClick();
+                        }
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                         return true;
@@ -268,7 +269,9 @@ public final class OverlayService extends Service {
     }
 
     private void removeFilterWindow() {
-        if (filterView == null) return;
+        if (filterView == null) {
+            return;
+        }
         try {
             windowManager.removeView(filterView);
         } catch (IllegalArgumentException ignored) {
@@ -277,7 +280,9 @@ public final class OverlayService extends Service {
     }
 
     private void removeBubbleWindow() {
-        if (bubbleView == null) return;
+        if (bubbleView == null) {
+            return;
+        }
         try {
             windowManager.removeView(bubbleView);
         } catch (IllegalArgumentException ignored) {

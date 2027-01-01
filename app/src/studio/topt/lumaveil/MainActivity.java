@@ -1,6 +1,7 @@
 package studio.topt.lumaveil;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -11,7 +12,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -21,15 +24,16 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
 import studio.topt.lumaveil.data.FilterSettings;
 import studio.topt.lumaveil.overlay.OverlayService;
-import studio.topt.lumaveil.theme.ThemeModeDetector;
 
 public final class MainActivity extends Activity {
+    private static final String DEFAULT_HEX_COLOR = "#000000";
     private static final int BACKGROUND = Color.rgb(4, 6, 9);
     private static final int SURFACE = Color.rgb(15, 18, 23);
     private static final int SURFACE_RAISED = Color.rgb(23, 28, 35);
@@ -37,14 +41,14 @@ public final class MainActivity extends Activity {
     private static final int PRIMARY_TEXT = Color.rgb(245, 246, 248);
     private static final int SECONDARY_TEXT = Color.rgb(162, 171, 184);
     private static final int ACCENT = Color.rgb(235, 174, 104);
-    private static final int ACCENT_TRACK = Color.rgb(75, 51, 30);
 
     private EditText hexInput;
+    private View colorPreview;
     private SeekBar opacitySeekBar;
     private TextView opacityValue;
-    private Switch autoThemeSwitch;
     private TextView statusTitle;
     private TextView statusDetail;
+    private TextView filterActionButton;
     private LinearLayout permissionCard;
     private boolean suppressControlEvents;
 
@@ -72,7 +76,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (statusTitle != null) refreshStatus();
+        if (statusTitle != null) {
+            refreshStatus();
+        }
     }
 
     private void buildScreen() {
@@ -116,7 +122,7 @@ public final class MainActivity extends Activity {
         LinearLayout statusCard = card();
         statusTitle = label("Filter is off", 16, PRIMARY_TEXT, true);
         statusDetail = label(
-            "Choose your tint and intensity, then turn the filter on.",
+            "Choose a color and intensity, then turn the filter on.",
             13,
             SECONDARY_TEXT
         );
@@ -149,31 +155,54 @@ public final class MainActivity extends Activity {
         settingsCard.addView(label("Color", 15, PRIMARY_TEXT, true));
         settingsCard.addView(space(7));
 
+        LinearLayout colorRow = new LinearLayout(this);
+        colorRow.setOrientation(LinearLayout.HORIZONTAL);
+        colorRow.setGravity(Gravity.CENTER_VERTICAL);
+
         hexInput = new EditText(this);
         hexInput.setSingleLine(true);
-        hexInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        hexInput.setHint("#FF8C42");
+        hexInput.setInputType(
+            InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        );
+        hexInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        hexInput.setHint(DEFAULT_HEX_COLOR);
         hexInput.setHintTextColor(Color.rgb(105, 115, 128));
         hexInput.setTextColor(PRIMARY_TEXT);
         hexInput.setTextSize(15f);
         hexInput.setPadding(dp(14), dp(11), dp(14), dp(11));
         hexInput.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
-        hexInput.setContentDescription("Custom filter HEX color");
-        settingsCard.addView(hexInput, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(48)
+        hexInput.setContentDescription("Filter color HEX value");
+        colorRow.addView(hexInput, new LinearLayout.LayoutParams(
+            0,
+            dp(48),
+            1f
         ));
-        settingsCard.addView(space(9));
 
-        LinearLayout presetRow = new LinearLayout(this);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        presetRow.setGravity(Gravity.CENTER_VERTICAL);
-        presetRow.addView(actionButton("Amber", false, () -> selectPreset("#FF8C42")), weightedParams());
-        presetRow.addView(spaceHorizontal(7));
-        presetRow.addView(actionButton("Sepia", false, () -> selectPreset("#A87950")), weightedParams());
-        presetRow.addView(spaceHorizontal(7));
-        presetRow.addView(actionButton("Deep red", false, () -> selectPreset("#8B3434")), weightedParams());
-        settingsCard.addView(presetRow);
+        colorRow.addView(spaceHorizontal(7));
+        colorPreview = new View(this);
+        colorPreview.setContentDescription("Selected filter color preview");
+        colorPreview.setBackground(rounded(Color.BLACK, dp(12), BORDER));
+        colorPreview.setClickable(true);
+        colorPreview.setFocusable(true);
+        colorPreview.setOnClickListener(view -> showColorPicker());
+        colorRow.addView(colorPreview, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        colorRow.addView(spaceHorizontal(7));
+        colorRow.addView(actionButton(
+            "Choose",
+            false,
+            this::showColorPicker
+        ), new LinearLayout.LayoutParams(dp(82), dp(48)));
+
+        settingsCard.addView(colorRow);
+        settingsCard.addView(space(5));
+        settingsCard.addView(label(
+            "Enter a six-digit HEX color or choose one from the color picker.",
+            12,
+            SECONDARY_TEXT
+        ));
         settingsCard.addView(divider());
         settingsCard.addView(space(13));
 
@@ -189,7 +218,7 @@ public final class MainActivity extends Activity {
         settingsCard.addView(intensityHeader);
         settingsCard.addView(space(3));
         settingsCard.addView(label(
-            "Keep it gentle or make the tint stronger.",
+            "Adjust how strongly the selected color is applied.",
             12,
             SECONDARY_TEXT
         ));
@@ -209,7 +238,6 @@ public final class MainActivity extends Activity {
                     new FilterSettings(
                         current.hexColor,
                         progress,
-                        current.followSystemTheme,
                         current.enabled
                     ).save(MainActivity.this);
                 }
@@ -225,76 +253,18 @@ public final class MainActivity extends Activity {
             }
         });
         settingsCard.addView(opacitySeekBar);
-        settingsCard.addView(divider());
-        settingsCard.addView(space(11));
-
-        LinearLayout themeRow = new LinearLayout(this);
-        themeRow.setOrientation(LinearLayout.HORIZONTAL);
-        themeRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout themeText = new LinearLayout(this);
-        themeText.setOrientation(LinearLayout.VERTICAL);
-        themeText.addView(label("Respect dark theme", 14, PRIMARY_TEXT, true));
-        themeText.addView(space(3));
-        themeText.addView(label(
-            "Pause the tint while Android dark mode is on.",
-            12,
-            SECONDARY_TEXT
-        ));
-        themeRow.addView(themeText, new LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            1f
-        ));
-
-        autoThemeSwitch = new Switch(this);
-        autoThemeSwitch.setShowText(false);
-        autoThemeSwitch.setTextOn("");
-        autoThemeSwitch.setTextOff("");
-        int[][] switchStates = new int[][] {
-            new int[] { android.R.attr.state_checked },
-            new int[] {}
-        };
-        autoThemeSwitch.setThumbTintList(new ColorStateList(
-            switchStates,
-            new int[] { ACCENT, Color.rgb(178, 185, 194) }
-        ));
-        autoThemeSwitch.setTrackTintList(new ColorStateList(
-            switchStates,
-            new int[] { ACCENT_TRACK, Color.rgb(54, 62, 73) }
-        ));
-        autoThemeSwitch.setContentDescription("Respect Android dark theme");
-        autoThemeSwitch.setOnCheckedChangeListener((button, checked) -> {
-            if (suppressControlEvents) return;
-            FilterSettings current = FilterSettings.load(MainActivity.this);
-            new FilterSettings(
-                current.hexColor,
-                current.opacityPercent,
-                checked,
-                current.enabled
-            ).save(MainActivity.this);
-            refreshRunningService();
-            refreshStatus();
-        });
-        themeRow.addView(autoThemeSwitch);
-        settingsCard.addView(themeRow);
         page.addView(settingsCard);
         page.addView(space(14));
 
-        LinearLayout actionRow = new LinearLayout(this);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
-        actionRow.addView(actionButton(
+        filterActionButton = actionButton(
             "Turn on filter",
             true,
-            this::applyFilter
-        ), new LinearLayout.LayoutParams(0, dp(48), 1.35f));
-        actionRow.addView(spaceHorizontal(9));
-        actionRow.addView(actionButton(
-            "Turn off",
-            false,
-            this::stopFilter
-        ), new LinearLayout.LayoutParams(0, dp(48), 0.85f));
-        page.addView(actionRow);
+            this::toggleFilter
+        );
+        page.addView(filterActionButton, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(50)
+        ));
         page.addView(space(14));
 
         TextView note = label(
@@ -304,22 +274,57 @@ public final class MainActivity extends Activity {
         );
         note.setGravity(Gravity.CENTER);
         page.addView(note);
+
+        hexInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence value, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable value) {
+                if (!suppressControlEvents) {
+                    applyValidHexInput(value.toString());
+                }
+            }
+        });
+
+        hexInput.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) {
+                String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
+                if (normalized != null) {
+                    hexInput.setError(null);
+                    saveSelectedColor(normalized);
+                }
+            }
+        });
     }
 
     private void loadControls() {
         FilterSettings settings = FilterSettings.load(this);
         suppressControlEvents = true;
         hexInput.setText(settings.hexColor);
+        updateColorPreview(settings.hexColor);
         opacitySeekBar.setProgress(settings.opacityPercent);
         opacityValue.setText(settings.opacityPercent + "%");
-        autoThemeSwitch.setChecked(settings.followSystemTheme);
         suppressControlEvents = false;
+    }
+
+    private void toggleFilter() {
+        if (FilterSettings.load(this).enabled) {
+            stopFilter();
+        } else {
+            applyFilter();
+        }
     }
 
     private void applyFilter() {
         String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
         if (normalized == null) {
-            hexInput.setError("Enter a valid HEX color, such as #FF8C42");
+            hexInput.setError("Enter a valid HEX color, such as #000000");
             return;
         }
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
@@ -332,7 +337,6 @@ public final class MainActivity extends Activity {
         new FilterSettings(
             normalized,
             opacitySeekBar.getProgress(),
-            current.followSystemTheme,
             true
         ).save(this);
         startOverlayService(OverlayService.ACTION_APPLY);
@@ -373,9 +377,192 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void selectPreset(String hex) {
-        hexInput.setText(hex);
-        Toast.makeText(this, "Color selected. Turn on the filter to apply it.", Toast.LENGTH_SHORT).show();
+    private void applyValidHexInput(String value) {
+        String normalized = FilterSettings.normalizeHex(value);
+        if (normalized == null) {
+            return;
+        }
+        hexInput.setError(null);
+        saveSelectedColor(normalized);
+    }
+
+    private void saveSelectedColor(String normalized) {
+        Integer parsed = FilterSettings.parseHex(normalized);
+        if (parsed == null) {
+            return;
+        }
+
+        FilterSettings current = FilterSettings.load(this);
+        boolean changed = !normalized.equals(current.hexColor);
+        updateColorPreview(parsed);
+
+        if (changed) {
+            new FilterSettings(
+                normalized,
+                current.opacityPercent,
+                current.enabled
+            ).save(this);
+            if (current.enabled && Settings.canDrawOverlays(this)) {
+                startOverlayService(OverlayService.ACTION_REFRESH);
+            }
+        }
+    }
+
+    private void updateColorPreview(String hex) {
+        Integer parsed = FilterSettings.parseHex(hex);
+        updateColorPreview(parsed == null ? Color.BLACK : parsed);
+    }
+
+    private void updateColorPreview(int color) {
+        if (colorPreview != null) {
+            colorPreview.setBackground(rounded(color, dp(12), BORDER));
+        }
+    }
+
+    private void showColorPicker() {
+        FilterSettings settings = FilterSettings.load(this);
+        String fieldValue = FilterSettings.normalizeHex(hexInput.getText().toString());
+        String initialHex = fieldValue == null ? settings.hexColor : fieldValue;
+        Integer parsedInitial = FilterSettings.parseHex(initialHex);
+        int initialColor = parsedInitial == null ? Color.BLACK : parsedInitial;
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(22), dp(8), dp(22), dp(4));
+
+        View preview = new View(this);
+        preview.setBackground(rounded(initialColor, dp(16), BORDER));
+        content.addView(preview, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(64)
+        ));
+        content.addView(space(12));
+
+        TextView hexLabel = label("HEX color", 13, PRIMARY_TEXT, true);
+        content.addView(hexLabel);
+        content.addView(space(5));
+
+        EditText pickerHex = new EditText(this);
+        pickerHex.setSingleLine(true);
+        pickerHex.setInputType(
+            InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        );
+        pickerHex.setTextColor(PRIMARY_TEXT);
+        pickerHex.setTextSize(15f);
+        pickerHex.setPadding(dp(14), dp(10), dp(14), dp(10));
+        pickerHex.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
+        pickerHex.setHint("#000000");
+        content.addView(pickerHex, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(48)
+        ));
+        content.addView(space(14));
+
+        float[] hsv = new float[3];
+        Color.colorToHSV(initialColor, hsv);
+        boolean[] syncing = new boolean[] { false };
+
+        SeekBar hue = addColorSlider(content, "Hue", 359);
+        SeekBar saturation = addColorSlider(content, "Saturation", 100);
+        SeekBar brightness = addColorSlider(content, "Brightness", 100);
+
+        Runnable updatePickerViews = () -> {
+            int color = Color.HSVToColor(hsv);
+            syncing[0] = true;
+            hue.setProgress(Math.min(359, Math.max(0, Math.round(hsv[0]))));
+            saturation.setProgress(Math.round(hsv[1] * 100f));
+            brightness.setProgress(Math.round(hsv[2] * 100f));
+            pickerHex.setText(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
+            preview.setBackground(rounded(color, dp(16), BORDER));
+            syncing[0] = false;
+        };
+
+        SeekBar.OnSeekBarChangeListener sliderListener = new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (syncing[0] || !fromUser) {
+                    return;
+                }
+                hsv[0] = hue.getProgress();
+                hsv[1] = saturation.getProgress() / 100f;
+                hsv[2] = brightness.getProgress() / 100f;
+                int color = Color.HSVToColor(hsv);
+                syncing[0] = true;
+                pickerHex.setText(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
+                preview.setBackground(rounded(color, dp(16), BORDER));
+                syncing[0] = false;
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        };
+        hue.setOnSeekBarChangeListener(sliderListener);
+        saturation.setOnSeekBarChangeListener(sliderListener);
+        brightness.setOnSeekBarChangeListener(sliderListener);
+
+        pickerHex.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence value, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence value, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable value) {
+                if (syncing[0]) {
+                    return;
+                }
+                Integer color = FilterSettings.parseHex(value.toString());
+                if (color == null) {
+                    return;
+                }
+                Color.colorToHSV(color, hsv);
+                updatePickerViews.run();
+            }
+        });
+
+        updatePickerViews.run();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Choose filter color")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Use color", (dialogInterface, which) -> {
+                String normalized = FilterSettings.normalizeHex(pickerHex.getText().toString());
+                if (normalized == null) {
+                    Toast.makeText(this, "Enter a valid six-digit HEX color.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                suppressControlEvents = true;
+                hexInput.setText(normalized);
+                suppressControlEvents = false;
+                hexInput.setError(null);
+                saveSelectedColor(normalized);
+            })
+            .create();
+        dialog.show();
+    }
+
+    private SeekBar addColorSlider(LinearLayout parent, String title, int max) {
+        parent.addView(label(title, 13, PRIMARY_TEXT, true));
+        SeekBar seekBar = new SeekBar(this);
+        seekBar.setMax(max);
+        seekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        seekBar.setThumbTintList(ColorStateList.valueOf(Color.rgb(255, 219, 177)));
+        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(BORDER));
+        seekBar.setContentDescription(title);
+        parent.addView(seekBar);
+        parent.addView(space(8));
+        return seekBar;
     }
 
     private void refreshStatus() {
@@ -383,18 +570,27 @@ public final class MainActivity extends Activity {
         boolean hasPermission = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
         permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
 
+        if (settings.enabled) {
+            filterActionButton.setText("Turn off filter");
+            filterActionButton.setTextColor(PRIMARY_TEXT);
+            filterActionButton.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
+            filterActionButton.setContentDescription("Turn off filter");
+        } else {
+            filterActionButton.setText("Turn on filter");
+            filterActionButton.setTextColor(Color.rgb(28, 22, 16));
+            filterActionButton.setBackground(rounded(ACCENT, dp(12), ACCENT));
+            filterActionButton.setContentDescription("Turn on filter");
+        }
+
         if (!hasPermission) {
             statusTitle.setText("Display access needed");
             statusDetail.setText("Allow display over other apps to use the screen tint.");
         } else if (!settings.enabled) {
             statusTitle.setText("Filter is off");
-            statusDetail.setText("Set your preferred color and intensity, then turn it on.");
-        } else if (settings.followSystemTheme && ThemeModeDetector.isSystemDark(this)) {
-            statusTitle.setText("Paused in dark mode");
-            statusDetail.setText("Android dark mode is active, so the tint is paused.");
+            statusDetail.setText("Choose a color and intensity, then turn the filter on.");
         } else {
             statusTitle.setText("Filter is on");
-            statusDetail.setText("Your selected color is gently layered over other apps.");
+            statusDetail.setText("Your latest selected color is active across other apps.");
         }
     }
 
@@ -412,7 +608,9 @@ public final class MainActivity extends Activity {
         text.setTextSize(size);
         text.setTextColor(color);
         text.setIncludeFontPadding(false);
-        if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (bold) {
+            text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        }
         text.setLineSpacing(dp(2), 1f);
         return text;
     }
@@ -444,12 +642,10 @@ public final class MainActivity extends Activity {
 
     private View divider() {
         View line = new View(this);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+        line.setLayoutParams(new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             dp(1)
-        );
-        params.topMargin = dp(13);
-        line.setLayoutParams(params);
+        ));
         line.setBackgroundColor(BORDER);
         return line;
     }
@@ -475,10 +671,6 @@ public final class MainActivity extends Activity {
         View view = new View(this);
         view.setLayoutParams(new LinearLayout.LayoutParams(dp(widthDp), 1));
         return view;
-    }
-
-    private LinearLayout.LayoutParams weightedParams() {
-        return new LinearLayout.LayoutParams(0, dp(42), 1f);
     }
 
     private int dp(int value) {
