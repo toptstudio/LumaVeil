@@ -20,7 +20,7 @@ app/
 └── toolchain/
 ```
 
-Generated build files are written to `.build/` and `bin/`. The shared debug keystore is stored at the repository root; downloaded toolchain JARs are ignored by Git.
+Generated build files are written to `.build/` and `bin/`. The shared debug keystore is stored at the repository root; downloaded R8 toolchain JAR are ignored by Git.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ cd app
 bash build.sh
 ```
 
-Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode. The build-time `verify_dex.py` checker validates each DEX file's magic, header, file size, endian marker, SHA-1 signature and Adler-32 checksum before packaging. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. Resource APK entries are recompressed with Zopfli through `advzip -4` (15 iterations by default). DEX files are DEFLATE-compressed and recompressed with Zopfli; `resources.arsc` is restored as an uncompressed ZIP entry, and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation. Only runtime state is stored in `filesDir/luma-veil.json` using the keys `H`, `O`, `OP` and `R`. The main screen is inflated from `res/layout/activity_main.xml`; interface copy and colors live in `res/values/strings.xml` and `res/values/colors.xml`. Java binds controls and handles behavior without rebuilding the view hierarchy or duplicating visible copy. The app contains no Android Log calls, cache scanning or application-written cache data.
+Before compilation, `build.sh` copies `src/`, `res/` and the manifest into `.build/work/`; `minify.py` modifies only that disposable copy. It strips comments and formatting, removes unused imports, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Checked-in Java identifiers remain unchanged. `javac -g:none` omits local-variable debug metadata; R8 performs whole-program shrinking, optimization, minification and DEX generation in full mode. Narrow keep rules retain the manifest-instantiated activity/service and their framework callbacks. The build-time `verify_dex.py` checker validates each DEX file's magic, header, file size, endian marker, SHA-1 signature and Adler-32 checksum before packaging. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. Resource APK entries are recompressed with Zopfli through `advzip -4` (15 iterations by default). DEX files are DEFLATE-compressed and recompressed with Zopfli; `resources.arsc` is restored as an uncompressed ZIP entry, and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation. Only runtime state is stored in `filesDir/luma-veil.json` using the keys `H`, `O`, `OP` and `R`. The main screen is inflated from `res/layout/activity_main.xml`; interface copy and colors live in `res/values/strings.xml` and `res/values/colors.xml`. Java binds controls and handles behavior without rebuilding the view hierarchy or duplicating visible copy. The app contains no Android Log calls, cache scanning or application-written cache data.
 
 ## Stable testing signing
 
@@ -50,7 +50,7 @@ API 19 devices require APK v1 (JAR) signing. The build enables v1 alongside v2 a
 
 ## APK size
 
-The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 compacts resources and D8 converts Java bytecode to DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The editable source mark is `design/ic.svg` (48 × 48 viewBox, three flat shapes). The app uses its compact Android `VectorDrawable` conversion at `res/drawable-v21/ic.xml`; Android 4.4 (API 19–20) uses the shape-only `res/drawable/ic.xml` fallback because framework `VectorDrawable` support begins at API 21. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
+The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 compacts resources and R8 converts Java bytecode to DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The editable source mark is `design/ic.svg` (48 × 48 viewBox, three flat shapes). The app uses its compact Android `VectorDrawable` conversion at `res/drawable-v21/ic.xml`; Android 4.4 (API 19–20) uses the shape-only `res/drawable/ic.xml` fallback because framework `VectorDrawable` support begins at API 21. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
 
 ## Output
 
@@ -69,3 +69,8 @@ DEX entries use standard ZIP DEFLATE compression (and Zopfli recompression when 
 ## Compact state and quiet runtime
 
 The only persistent application state document is `filesDir/luma-veil.json`. Its four keys are `H` (HEX tint), `O` (opacity), `OP` (overlay permission state) and `R` (running state). Visible labels, help text, notification copy and palette values remain in Android XML resources, avoiding duplication in DEX strings or JSON. Runtime Java code contains no Log calls or cache-inspection routines.
+
+
+## Automated performance checks
+
+The separate `perf/` Gradle project builds the same source tree for AndroidX Macrobenchmark and Baseline Profile generation. It is intentionally excluded from `app/build.sh` and the production APK. Use an API 28+ physical device for reliable results; emulators are useful for regression tracking but not final device performance claims. See `perf/README.md`.
