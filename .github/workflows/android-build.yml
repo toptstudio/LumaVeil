@@ -231,7 +231,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner"
           BADGING="$("$AAPT2" dump badging "$APK")"
 
-          grep -Fq "package: name='studio.topt.lumaveil'" <<< "$BADGING"
+          grep -Fq "package: name='com.luma.veil'" <<< "$BADGING"
           grep -Fq "versionName='$APP_VERSION_NAME'" <<< "$BADGING"
           grep -Fq "versionCode='$APP_VERSION_CODE'" <<< "$BADGING"
           grep -Eq "(minSdkVersion|sdkVersion):'19'" <<< "$BADGING"

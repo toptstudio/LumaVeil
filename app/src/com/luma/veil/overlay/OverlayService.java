@@ -1,4 +1,4 @@
-package studio.topt.lumaveil.overlay;
+package com.luma.veil.overlay;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -23,14 +23,14 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-import studio.topt.lumaveil.MainActivity;
-import studio.topt.lumaveil.R;
-import studio.topt.lumaveil.data.FilterSettings;
+import com.luma.veil.MainActivity;
+import com.luma.veil.R;
+import com.luma.veil.data.FilterSettings;
 
 public final class OverlayService extends Service {
-    public static final String ACTION_APPLY = "studio.topt.lumaveil.action.APPLY";
-    public static final String ACTION_REFRESH = "studio.topt.lumaveil.action.REFRESH";
-    public static final String ACTION_STOP = "studio.topt.lumaveil.action.STOP";
+    public static final String ACTION_APPLY = "com.luma.veil.action.APPLY";
+    public static final String ACTION_REFRESH = "com.luma.veil.action.REFRESH";
+    public static final String ACTION_STOP = "com.luma.veil.action.STOP";
 
     private static final int NOTIFICATION_ID = 41;
 
@@ -83,7 +83,9 @@ public final class OverlayService extends Service {
     }
 
     private boolean hasOverlayPermission() {
-        return OverlayCompat.hasPermission(this);
+        boolean granted = OverlayCompat.hasPermission(this);
+        FilterSettings.setOverlayPermission(this, granted);
+        return granted;
     }
 
     private int overlayWindowType() {
@@ -121,8 +123,9 @@ public final class OverlayService extends Service {
     }
 
     private void refreshWindows() {
+        boolean hasPermission = hasOverlayPermission();
         FilterSettings settings = FilterSettings.load(this);
-        if (!settings.enabled || !hasOverlayPermission()) {
+        if (!settings.enabled || !hasPermission) {
             removeFilterWindow();
             removeBubbleWindow();
             return;
@@ -284,6 +287,7 @@ public final class OverlayService extends Service {
 
     @Override
     public void onDestroy() {
+        FilterSettings.setEnabled(this, false);
         removeFilterWindow();
         removeBubbleWindow();
         if (receiverRegistered) {

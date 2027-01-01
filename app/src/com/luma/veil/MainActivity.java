@@ -1,4 +1,4 @@
-package studio.topt.lumaveil;
+package com.luma.veil;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputFilter;
+import android.text.Spanned;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -26,12 +28,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 
-import studio.topt.lumaveil.data.FilterSettings;
-import studio.topt.lumaveil.overlay.OverlayService;
-import studio.topt.lumaveil.overlay.OverlayCompat;
+import com.luma.veil.data.FilterSettings;
+import com.luma.veil.overlay.OverlayService;
+import com.luma.veil.overlay.OverlayCompat;
 
 public final class MainActivity extends Activity {
-    private static final String DEFAULT_HEX_COLOR = "#000000";
+    private static final String DEFAULT_HEX_COLOR = "000000";
 
     private static final int BACKGROUND = 0xFF0C1218;
     private static final int SURFACE = 0xFF141D25;
@@ -44,7 +46,6 @@ public final class MainActivity extends Activity {
     private static final int ACCENT_THUMB = 0xFFF3D09D;
 
     private EditText hexInput;
-    private View colorPreview;
     private SeekBar opacitySeekBar;
     private TextView opacityValue;
     private TextView statusTitle;
@@ -54,7 +55,9 @@ public final class MainActivity extends Activity {
     private boolean suppressControlEvents;
 
     private boolean hasOverlayPermission() {
-        return OverlayCompat.hasPermission(this);
+        boolean granted = OverlayCompat.hasPermission(this);
+        FilterSettings.setOverlayPermission(this, granted);
+        return granted;
     }
 
     private void applyDarkSystemBars(Window window) {
@@ -191,30 +194,43 @@ public final class MainActivity extends Activity {
                 | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         );
+        hexInput.setFilters(new InputFilter[] {
+            new InputFilter.LengthFilter(6),
+            new InputFilter() {
+                @Override
+                public CharSequence filter(
+                    CharSequence source, int start, int end,
+                    Spanned dest, int dstart, int dend
+                ) {
+                    StringBuilder output = new StringBuilder(end - start);
+                    for (int i = start; i < end; i++) {
+                        char value = source.charAt(i);
+                        if (!isHexDigit(value)) {
+                            return "";
+                        }
+                        output.append(Character.toUpperCase(value));
+                    }
+                    return output.toString();
+                }
+            }
+        });
         hexInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        hexInput.setHint(DEFAULT_HEX_COLOR);
+        hexInput.setHint("RRGGBB");
         hexInput.setHintTextColor(Color.rgb(105, 115, 128));
         hexInput.setTextColor(PRIMARY_TEXT);
         hexInput.setTextSize(15f);
         hexInput.setPadding(dp(14), dp(11), dp(14), dp(11));
         hexInput.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
-        hexInput.setContentDescription("Filter color HEX value");
+        hexInput.setContentDescription("Paste a six-digit HEX color code");
         colorRow.addView(hexInput, new LinearLayout.LayoutParams(
-            0,
-            dp(48),
-            1f
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(48)
         ));
-
-        colorRow.addView(spaceHorizontal(7));
-        colorPreview = new View(this);
-        colorPreview.setContentDescription("Selected filter color preview");
-        colorPreview.setBackground(rounded(Color.BLACK, dp(12), BORDER));
-        colorRow.addView(colorPreview, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
         settingsCard.addView(colorRow);
         settingsCard.addView(space(5));
         settingsCard.addView(label(
-            "Enter a six-digit HEX color. The swatch previews the selected tint.",
+            "Paste a six-digit HEX color code, for example FF8800.",
             12,
             SECONDARY_TEXT
         ));
@@ -251,7 +267,8 @@ public final class MainActivity extends Activity {
                     new FilterSettings(
                         current.hexColor,
                         progress,
-                        current.enabled
+                        current.enabled,
+                        current.overlayPermissionGranted
                     ).save(MainActivity.this);
                 }
             }
@@ -312,7 +329,6 @@ public final class MainActivity extends Activity {
         FilterSettings settings = FilterSettings.load(this);
         suppressControlEvents = true;
         hexInput.setText(settings.hexColor);
-        updateColorPreview(settings.hexColor);
         opacitySeekBar.setProgress(settings.opacityPercent);
         opacityValue.setText(settings.opacityPercent + "%");
         suppressControlEvents = false;
@@ -329,7 +345,7 @@ public final class MainActivity extends Activity {
     private void applyFilter() {
         String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
         if (normalized == null) {
-            hexInput.setError("Enter a valid HEX color, such as #000000");
+            hexInput.setError("Enter exactly six HEX digits, such as FF8800");
             return;
         }
         if (!hasOverlayPermission()) {
@@ -341,6 +357,7 @@ public final class MainActivity extends Activity {
         new FilterSettings(
             normalized,
             opacitySeekBar.getProgress(),
+            true,
             true
         ).save(this);
         startOverlayService(OverlayService.ACTION_APPLY);
@@ -387,35 +404,18 @@ public final class MainActivity extends Activity {
     }
 
     private void saveSelectedColor(String normalized) {
-        Integer parsed = FilterSettings.parseHex(normalized);
-        if (parsed == null) {
-            return;
-        }
-
         FilterSettings current = FilterSettings.load(this);
         boolean changed = !normalized.equals(current.hexColor);
-        updateColorPreview(parsed);
-
         if (changed) {
             new FilterSettings(
                 normalized,
                 current.opacityPercent,
-                current.enabled
+                current.enabled,
+                current.overlayPermissionGranted
             ).save(this);
             if (current.enabled && hasOverlayPermission()) {
                 startOverlayService(OverlayService.ACTION_REFRESH);
             }
-        }
-    }
-
-    private void updateColorPreview(String hex) {
-        Integer parsed = FilterSettings.parseHex(hex);
-        updateColorPreview(parsed == null ? Color.BLACK : parsed);
-    }
-
-    private void updateColorPreview(int color) {
-        if (colorPreview != null) {
-            colorPreview.setBackground(rounded(color, dp(12), BORDER));
         }
     }
 
@@ -428,8 +428,8 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
-        FilterSettings settings = FilterSettings.load(this);
         boolean hasPermission = hasOverlayPermission();
+        FilterSettings settings = FilterSettings.load(this);
         permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
 
         if (settings.enabled) {
@@ -533,6 +533,12 @@ public final class MainActivity extends Activity {
         View view = new View(this);
         view.setLayoutParams(new LinearLayout.LayoutParams(dp(widthDp), 1));
         return view;
+    }
+
+    private static boolean isHexDigit(char value) {
+        return (value >= 48 && value <= 57)
+            || (value >= 65 && value <= 70)
+            || (value >= 97 && value <= 102);
     }
 
     private int dp(int value) {

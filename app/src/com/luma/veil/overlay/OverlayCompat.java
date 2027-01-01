@@ -1,4 +1,4 @@
-package studio.topt.lumaveil.overlay;
+package com.luma.veil.overlay;
 
 import android.content.Context;
 import android.content.Intent;
