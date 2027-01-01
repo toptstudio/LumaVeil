@@ -278,14 +278,25 @@ class AndroidSourceContracts(unittest.TestCase):
         layers = {child.tag: child.attrib.get(android + "drawable") for child in adaptive}
         self.assertEqual(layers.get("background"), "@drawable/ic_launcher_background")
         self.assertEqual(layers.get("foreground"), "@drawable/ic_launcher_foreground")
+        self.assertEqual(layers.get("monochrome"), "@drawable/ic_launcher_monochrome")
 
         foreground = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
         self.assertEqual(foreground.tag, "vector")
         self.assertEqual(foreground.attrib[android + "viewportWidth"], "108")
         self.assertEqual(foreground.attrib[android + "viewportHeight"], "108")
         paths = foreground.findall("path")
-        self.assertGreaterEqual(len(paths), 5)
+        self.assertEqual(len(paths), 3)
         self.assertTrue(all(path.attrib.get(android + "pathData") for path in paths))
+        self.assertEqual(foreground.attrib[android + "width"], "108dp")
+        self.assertEqual(foreground.attrib[android + "height"], "108dp")
+
+        monochrome = ET.parse(APP / "res/drawable/ic_launcher_monochrome.xml").getroot()
+        self.assertEqual(monochrome.tag, "vector")
+        mono_paths = monochrome.findall("path")
+        self.assertEqual(len(mono_paths), 1)
+        self.assertEqual(mono_paths[0].attrib.get(android + "fillType"), "evenOdd")
+        self.assertEqual(monochrome.attrib[android + "viewportWidth"], "108")
+        self.assertEqual(monochrome.attrib[android + "viewportHeight"], "108")
 
         in_app = ET.parse(APP / "res/drawable-v21/ic.xml").getroot()
         self.assertEqual(in_app.tag, "vector")
