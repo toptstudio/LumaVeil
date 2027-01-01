@@ -132,14 +132,7 @@ public final class MainActivity extends Activity {
     }
 
     private void reconcileStateOnResume() {
-        if (hasOverlayPermission() && FilterSettings.load(this).enabled) {
-            try {
-                startOverlayService(OverlayService.ACTION_REFRESH);
-            } catch (RuntimeException error) {
-                FilterSettings.setEnabled(this, false);
-            }
-        }
-        refreshUiFromSettings();
+        syncRunningState(true);
     }
 
     private void refreshUiFromSettings() {
@@ -210,7 +203,7 @@ public final class MainActivity extends Activity {
 
         hexInput.setOnFocusChangeListener((view, hasFocus) -> {
             if (!hasFocus) {
-                String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
+                String normalized = currentHexColor();
                 if (normalized != null) {
                     hexInput.setError(null);
                     saveSelectedColor(normalized);
@@ -260,7 +253,7 @@ public final class MainActivity extends Activity {
     }
 
     private void applyFilter() {
-        String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
+        String normalized = currentHexColor();
         if (normalized == null) {
             hexInput.setError(getString(R.string.error_invalid_hex));
             return;
@@ -333,10 +326,25 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshRunningService() {
-        if (FilterSettings.load(this).enabled && hasOverlayPermission()) {
-            startOverlayService(OverlayService.ACTION_REFRESH);
+        syncRunningState(false);
+    }
+
+    private void syncRunningState(boolean reloadControls) {
+        if (hasOverlayPermission() && FilterSettings.load(this).enabled) {
+            try {
+                startOverlayService(OverlayService.ACTION_REFRESH);
+            } catch (RuntimeException error) {
+                FilterSettings.setEnabled(this, false);
+            }
+        }
+        if (reloadControls) {
+            loadControls();
         }
         refreshStatus();
+    }
+
+    private String currentHexColor() {
+        return FilterSettings.normalizeHex(hexInput.getText().toString());
     }
 
     private void startOverlayService(String action) {
