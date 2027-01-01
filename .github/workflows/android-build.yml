@@ -32,7 +32,7 @@ env:
   ANDROID_PLATFORM_VERSION: "37.0"
   ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
   APP_VERSION_NAME: "0.1.0"
-  D8_VERSION: "9.5.32"
+  R8_VERSION: "9.5.32"
   APK_NAME: "LumaVeil-Android"
 
 jobs:
@@ -74,8 +74,8 @@ jobs:
         with:
           path: |
             app/toolchain/android.jar
-            app/toolchain/d8.jar
-          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_PLATFORM_VERSION }}-d8-${{ env.D8_VERSION }}-v4
+            app/toolchain/r8.jar
+          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_PLATFORM_VERSION }}-r8-${{ env.R8_VERSION }}-v5
 
       - name: Install only missing Android SDK components
         shell: bash
@@ -123,31 +123,31 @@ jobs:
           test -s "$SDK_ANDROID_JAR"
           install -m 0644 "$SDK_ANDROID_JAR" app/toolchain/android.jar
 
-          # Replace a stale cached R8 jar with the pinned stable release.
-          D8_JAR="app/toolchain/d8.jar"
-          if [[ -s "$D8_JAR" ]]; then
-            CACHED_D8_VERSION="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1 || true)"
-            if [[ "$CACHED_D8_VERSION" != *"$D8_VERSION"* ]]; then
-              rm -f "$D8_JAR"
+          # Replace a stale cached R8 jar with the pinned stable R8 release.
+          R8_JAR="app/toolchain/r8.jar"
+          if [[ -s "$R8_JAR" ]]; then
+            CACHED_R8_VERSION="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
+            if [[ "$CACHED_R8_VERSION" != *"$R8_VERSION"* ]]; then
+              rm -f "$R8_JAR"
             fi
           fi
-          if [[ ! -s "$D8_JAR" ]]; then
-            D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$D8_VERSION/r8-$D8_VERSION.jar"
+          if [[ ! -s "$R8_JAR" ]]; then
+            D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
             curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
-              "$D8_URL" -o "$D8_JAR.download"
-            test -s "$D8_JAR.download"
-            mv -f "$D8_JAR.download" "$D8_JAR"
+              "$D8_URL" -o "$R8_JAR.download"
+            test -s "$R8_JAR.download"
+            mv -f "$R8_JAR.download" "$R8_JAR"
           fi
 
           jar tf app/toolchain/android.jar >/dev/null
-          jar tf "$D8_JAR" >/dev/null
-          D8_VERSION_OUTPUT="$(java -cp "$D8_JAR" com.android.tools.r8.D8 --version 2>&1)"
-          [[ "$D8_VERSION_OUTPUT" == *"$D8_VERSION"* ]] || {
-            echo "Unexpected D8 version: $D8_VERSION_OUTPUT" >&2
+          jar tf "$R8_JAR" >/dev/null
+          R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
+          [[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || {
+            echo "Unexpected D8 version: $R8_VERSION_OUTPUT" >&2
             exit 1
           }
           echo "Project-local build JARs are ready:"
-          ls -lh app/toolchain/android.jar app/toolchain/d8.jar
+          ls -lh app/toolchain/android.jar app/toolchain/r8.jar
 
       - name: Initialize CodeQL Java security analysis
         uses: github/codeql-action/init@v4
@@ -163,6 +163,7 @@ jobs:
           bash -n app/build.sh
           bash -n app/gen-debug-key.sh
           python3 app/verify_dex.py --help >/dev/null
+          python3 -m unittest discover -s app/tests -v
 
           test -s app/AndroidManifest.xml
           test -s app/build.sh
