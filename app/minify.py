@@ -35,7 +35,7 @@ RENAMES={
 "refreshWindows":"b3","showOrUpdateFilter":"b4","stopAfterFailure":"b5",
 "publishState":"b6","removeFilterWindow":"b7"
 },
-"OverlayCompat.java":{"Api23":"a0","canDrawOverlays":"a1"}
+"OverlayCompat.java":{"Api23":"a0"}
 }
 
 def java_tokens(s):
