@@ -60,12 +60,13 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
 
+        startAsForeground()
         if (!Settings.canDrawOverlays(this)) {
+            FilterSettings.setEnabled(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
 
-        startAsForeground()
         if (intent?.action == ACTION_APPLY) {
             FilterSettings.setEnabled(this, true)
         }
