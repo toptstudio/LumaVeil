@@ -412,6 +412,7 @@ class AndroidSourceContracts(unittest.TestCase):
         steps = " ".join(strings[key] for key in ("device_model_step_1", "device_model_step_2", "device_model_step_3"))
         self.assertIn("exact Model or Model number", steps)
         self.assertIn("official product or support page", steps)
+        self.assertIn("manufacturer\\\\'s", strings["device_model_step_2"])
         self.assertNotIn("device_model_steps", strings)
         self.assertNotIn("device_model_terms", strings)
         self.assertIn("Never share your IMEI, serial number", strings["device_model_privacy_note"])
@@ -579,7 +580,7 @@ class AndroidSourceContracts(unittest.TestCase):
             [strings[key] for key in ("device_model_step_1", "device_model_step_2", "device_model_step_3")],
             [
                 "1. Open About phone and note the exact Model or Model number (menu wording varies).",
-                "2. Check that exact regional variant on the manufacturer's official product or support page.",
+                "2. Check that exact regional variant on the manufacturer\'s official product or support page.",
                 "3. Under Display, confirm OLED/AMOLED, LCD/IPS/TFT, Mini-LED LCD or E-Ink/ePaper before selecting it here.",
             ],
         )
