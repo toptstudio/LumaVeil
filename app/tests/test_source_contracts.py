@@ -266,6 +266,34 @@ class AndroidSourceContracts(unittest.TestCase):
                 "48dp",
             )
 
+    def test_launcher_and_in_app_logo_use_adaptive_vector_artwork(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        application = manifest.find("application")
+        self.assertEqual(application.attrib[android + "icon"], "@mipmap/ic_launcher")
+        self.assertEqual(application.attrib[android + "roundIcon"], "@mipmap/ic_launcher")
+
+        adaptive = ET.parse(APP / "res/mipmap-anydpi-v26/ic_launcher.xml").getroot()
+        self.assertEqual(adaptive.tag, "adaptive-icon")
+        layers = {child.tag: child.attrib.get(android + "drawable") for child in adaptive}
+        self.assertEqual(layers.get("background"), "@drawable/ic_launcher_background")
+        self.assertEqual(layers.get("foreground"), "@drawable/ic_launcher_foreground")
+
+        foreground = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
+        self.assertEqual(foreground.tag, "vector")
+        self.assertEqual(foreground.attrib[android + "viewportWidth"], "108")
+        self.assertEqual(foreground.attrib[android + "viewportHeight"], "108")
+        paths = foreground.findall("path")
+        self.assertGreaterEqual(len(paths), 5)
+        self.assertTrue(all(path.attrib.get(android + "pathData") for path in paths))
+
+        in_app = ET.parse(APP / "res/drawable-v21/ic.xml").getroot()
+        self.assertEqual(in_app.tag, "vector")
+        fallback = ET.parse(APP / "res/mipmap/ic_launcher.xml").getroot()
+        self.assertEqual(fallback.tag, "layer-list")
+        legacy = ET.parse(APP / "res/drawable/ic.xml").getroot()
+        self.assertEqual(legacy.tag, "layer-list")
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
