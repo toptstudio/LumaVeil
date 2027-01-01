@@ -2,7 +2,7 @@ package com.luma.veil.overlay;
 
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
+import android.os.Build;import android.provider.Settings;
 import android.view.WindowManager;
 
 public final class OverlayCompat {

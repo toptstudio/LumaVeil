@@ -85,6 +85,9 @@ public final class OverlayService extends Service {
     private boolean hasOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
         FilterSettings.setOverlayPermission(this, granted);
+        if (!granted) {
+            FilterSettings.setEnabled(this, false);
+        }
         return granted;
     }
 
@@ -128,6 +131,9 @@ public final class OverlayService extends Service {
         if (!settings.enabled || !hasPermission) {
             removeFilterWindow();
             removeBubbleWindow();
+            if (!hasPermission) {
+                stopSelf();
+            }
             return;
         }
 

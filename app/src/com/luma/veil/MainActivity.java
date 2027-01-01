@@ -33,7 +33,6 @@ import com.luma.veil.overlay.OverlayService;
 import com.luma.veil.overlay.OverlayCompat;
 
 public final class MainActivity extends Activity {
-    private static final String DEFAULT_HEX_COLOR = "000000";
 
     private static final int BACKGROUND = 0xFF0C1218;
     private static final int SURFACE = 0xFF141D25;
@@ -57,6 +56,10 @@ public final class MainActivity extends Activity {
     private boolean hasOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
         FilterSettings.setOverlayPermission(this, granted);
+        if (!granted) {
+            FilterSettings.setEnabled(this, false);
+            stopService(new Intent(this, OverlayService.class));
+        }
         return granted;
     }
 
