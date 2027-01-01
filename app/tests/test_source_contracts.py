@@ -549,10 +549,14 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(strings["toast_overlay_settings_unavailable"],
                          "Android could not open overlay access settings for LumaVeil.")
 
-    def test_no_android_log_calls_in_runtime_sources(self):
+    def test_runtime_logging_is_limited_to_overlay_recovery_diagnostics(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
-            self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
+            if path.name == "OverlayService.java":
+                self.assertIn("Log.e(TAG,", content)
+                self.assertIn("Log.w(TAG,", content)
+            else:
+                self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
 
 
     def test_device_model_steps_use_separate_paragraphs_and_remove_name_guide(self):
@@ -689,22 +693,30 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Api24.requestTileRefresh(context)", compat)
         self.assertIn("newComponentName(context,PauseTileService.class)", compat)
 
-    def test_settings_offers_direct_lock_screen_notification_controls(self):
+    def test_settings_targets_lock_screen_notification_controls_and_reports_channel_state(self):
         android = "{http://schemas.android.com/apk/res/android}"
         layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         ids = {node.attrib.get(android + "id") for node in layout.iter()}
         self.assertIn("@+id/notification_settings_button", ids)
+        self.assertIn("@+id/lock_screen_notification_status", ids)
         activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("R.id.notification_settings_button", activity)
         self.assertIn("Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS", activity)
         self.assertIn("Settings.EXTRA_CHANNEL_ID", activity)
+        self.assertIn("Settings.EXTRA_CHANNEL_FILTER_LIST", activity)
+        self.assertIn("NotificationChannel.EDIT_LOCKED_DEVICE", activity)
+        self.assertIn("updateLockScreenNotificationStatus()", activity)
+        self.assertIn("channel.getLockscreenVisibility()", activity)
+        self.assertIn("Notification.VISIBILITY_SECRET", activity)
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
         self.assertIn("channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        self.assertIn("Notification.FOREGROUND_SERVICE_IMMEDIATE", service)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])
         self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
+        self.assertIn("LumaVeil", strings["lock_screen_status_ready"])
 
 
     def test_volume_key_safety_shortcut_is_opt_in_and_accepts_lock_screen_holds(self):
@@ -740,6 +752,36 @@ class AndroidSourceContracts(unittest.TestCase):
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("lock screen is showing", strings["volume_shortcut_detail"])
         self.assertIn("enable this service yourself", strings["volume_shortcut_dialog_detail"].lower())
+
+    def test_overlay_retries_transient_failures_without_clearing_the_saved_running_flag(self):
+        source = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("RECOVERY_DELAYS", source)
+        self.assertIn("mainHandler.postDelayed(recoveryRunnable,delay)", source)
+        self.assertIn("Filter operation failed; keeping the saved ON state and retrying.", source)
+        self.assertNotIn("stopAfterFailure", source)
+        recovery = source.split("privatevoidscheduleRecovery", 1)[1].split("privatevoidcancelRecovery", 1)[0]
+        self.assertNotIn("withEnabled(false)", recovery)
+        start = source.split("publicintonStartCommand", 1)[1].split("privateFilterSettingssyncOverlayPermission", 1)[0]
+        self.assertIn("returnSTART_STICKY", start)
+        self.assertNotIn("returnSTART_NOT_STICKY", start)
+
+    def test_screen_state_reconciliation_uses_power_keyguard_and_system_events(self):
+        source = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("PowerManager", source)
+        self.assertIn("manager.isInteractive()", source)
+        self.assertIn("isKeyguardShowing()", source)
+        self.assertIn("Intent.ACTION_SCREEN_OFF", source)
+        self.assertIn("Intent.ACTION_SCREEN_ON", source)
+        self.assertIn("Intent.ACTION_USER_PRESENT", source)
+        self.assertIn("refreshFromSystem()", source)
+        self.assertIn("if(isScreenLocked())", source)
+
+    def test_notification_open_rechecks_and_restores_saved_running_service(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        on_new_intent = activity.split("protectedvoidonNewIntent", 1)[1].split("privatevoidregisterStateReceiver", 1)[0]
+        self.assertIn("syncRunningState()", on_new_intent)
+        self.assertIn("ensureRunningService(readCurrentSettings())", activity)
+
 
     def test_service_teardown_preserves_json_running_state_unless_user_stopped_it(self):
         source = read("src/com/luma/veil/OverlayService.java")
