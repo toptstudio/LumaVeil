@@ -829,7 +829,7 @@ class AndroidSourceContracts(unittest.TestCase):
         source = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("RECOVERY_DELAYS", source)
         self.assertIn("mainHandler.postDelayed(recoveryRunnable,delay)", source)
-        self.assertIn("Filter operation failed; keeping the saved ON state and retrying.", source)
+        self.assertIn("Filter operation failed; retrying without changing the saved running state.", source)
         self.assertNotIn("stopAfterFailure", source)
         recovery = source.split("privatevoidscheduleRecovery", 1)[1].split("privatevoidcancelRecovery", 1)[0]
         self.assertNotIn("withEnabled(false)", recovery)
