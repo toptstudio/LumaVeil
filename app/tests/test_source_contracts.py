@@ -188,6 +188,58 @@ class AndroidSourceContracts(unittest.TestCase):
             self.assertIn("WindowInsets.Type.ime()", activity)
             self.assertIn("navigation.setPadding", activity)
 
+    def test_bottom_navigation_stays_clear_of_android_three_button_controls(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        for path in (
+            "src/com/luma/veil/MainActivity.java",
+            "src/com/luma/veil/DisplayGuideActivity.java",
+            "src/com/luma/veil/SettingsActivity.java",
+        ):
+            activity = read(path)
+            self.assertIn(
+                "bars.bottom+Math.round(18*view.getResources().getDisplayMetrics().density)",
+                activity,
+            )
+        nav = ET.parse(APP / "res/layout/navigation_bar.xml").getroot()
+        self.assertEqual(nav.attrib[android + "paddingBottom"], "20dp")
+        self.assertEqual(nav.attrib[android + "orientation"], "vertical")
+        for name in ("nav_home", "nav_guide", "nav_settings"):
+            button = next(
+                node for node in nav.iter()
+                if node.attrib.get(android + "id") == "@+id/" + name
+            )
+            self.assertEqual(button.attrib.get(android + "layout_height"), "56dp")
+            self.assertEqual(button.attrib.get(android + "minHeight"), "48dp")
+
+    def test_late_night_audience_and_lcd_limitations_are_explained(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        home = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        home_ids = {node.attrib.get(android + "id") for node in home.iter()}
+        guide_ids = {node.attrib.get(android + "id") for node in guide.iter()}
+        self.assertIn("@+id/home_night_use_card", home_ids)
+        self.assertIn("@+id/home_night_use_detail", home_ids)
+        for name in (
+            "guide_night_title", "guide_night_detail", "guide_lcd_title",
+            "guide_lcd_detail", "guide_comfort_title", "guide_comfort_detail",
+            "guide_safety_title", "guide_safety_detail",
+            "guide_habits_title", "guide_habits_detail",
+        ):
+            self.assertIn("@string/" + name, {
+                node.attrib.get(android + "text") for node in guide.iter()
+            })
+            self.assertTrue(strings[name])
+        self.assertIn("lowest system brightness", strings["home_night_use_detail"])
+        self.assertIn("separate backlight", strings["guide_lcd_detail"])
+        self.assertIn("does not lower the backlight", strings["guide_lcd_detail"])
+        self.assertIn("PWM", strings["guide_lcd_detail"])
+        self.assertIn("not a medical treatment", strings["guide_safety_detail"])
+        self.assertIn("small, indirect room light", strings["guide_night_detail"])
+        self.assertIn("not guaranteed battery savings", strings["guide_lcd_detail"])
+        self.assertIn("not a medical treatment", strings["guide_safety_detail"])
+
     def test_hex_keyboard_done_action_validates_and_closes_ime(self):
         activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn("EditorInfo.IME_ACTION_DONE", activity)
