@@ -94,7 +94,6 @@ public final class MainActivity extends Activity {
         }
         applyDarkSystemBars(window);
         bindViews();
-        refreshUiFromSettings();
     }
 
     @Override
@@ -246,6 +245,10 @@ public final class MainActivity extends Activity {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 opacityValue.setText(getString(R.string.opacity_value, progress));
+                String selectedHex = currentHexColor();
+                if (selectedHex != null) {
+                    updateColorPreview(selectedHex, progress);
+                }
             }
 
             @Override
@@ -288,9 +291,13 @@ public final class MainActivity extends Activity {
     }
 
     private void updateColorPreview(FilterSettings settings) {
-        Integer parsed = FilterSettings.parseHex(settings.hexColor);
+        updateColorPreview(settings.hexColor, settings.opacityPercent);
+    }
+
+    private void updateColorPreview(String hexColor, int opacityPercent) {
+        Integer parsed = FilterSettings.parseHex(hexColor);
         int color = parsed == null ? Color.BLACK : parsed;
-        int alpha = settings.opacityPercent * 255 / 100;
+        int alpha = opacityPercent * 255 / 100;
         GradientDrawable background =
             (GradientDrawable) colorPreview.getBackground().mutate();
         background.setColor(Color.argb(

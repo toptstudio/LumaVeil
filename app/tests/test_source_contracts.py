@@ -119,6 +119,22 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("EXTRA_OVERLAY_PERMISSION", service)
         self.assertNotIn("changed.putExtra(", service)
 
+    def test_activity_uses_one_initial_settings_refresh(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        on_create = activity.split("protected void onCreate", 1)[1].split(
+            "protected void onSaveInstanceState", 1
+        )[0]
+        on_resume = activity.split("protected void onResume", 1)[1].split(
+            "protected void onPause", 1
+        )[0]
+        self.assertNotIn("refreshUiFromSettings()", on_create)
+        self.assertIn("syncRunningState()", on_resume)
+
+    def test_color_preview_tracks_intensity_while_dragging(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("updateColorPreview(selectedHex, progress)", activity)
+        self.assertIn("updateColorPreview(String hexColor, int opacityPercent)", activity)
+
     def test_color_picker_has_preview_presets_and_associated_label(self):
         activity = read("src/com/luma/veil/MainActivity.java")
         layout = read("res/layout/activity_main.xml")
