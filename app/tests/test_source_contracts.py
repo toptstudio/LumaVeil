@@ -344,7 +344,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("local dimming", strings["display_recommendation_miniled"])
         self.assertIn("static E-Ink page", strings["display_recommendation_eink"])
         self.assertIn("PWM dimming", strings["display_warning_oled"])
-        self.assertIn("does not read your panel type", strings["display_general_note"])
+        self.assertIn("cannot read your panel type", strings["display_general_note"])
         for key in (
             "display_recommendation_oled",
             "display_recommendation_lcd",
