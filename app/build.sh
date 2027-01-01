@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR"
 BUILD_DIR="$PROJECT_DIR/.build"
 GEN_DIR="$BUILD_DIR/gen"
 OBJ_DIR="$BUILD_DIR/obj"
