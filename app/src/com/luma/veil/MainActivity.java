@@ -132,11 +132,7 @@ public final class MainActivity extends Activity {
     }
 
     private void reconcileStateOnResume() {
-        boolean granted = OverlayCompat.hasPermission(this);
-        FilterSettings.setOverlayPermission(this, granted);
-        if (!granted) {
-            stopService(new Intent(this, OverlayService.class));
-        } else if (FilterSettings.load(this).enabled) {
+        if (hasOverlayPermission() && FilterSettings.load(this).enabled) {
             try {
                 startOverlayService(OverlayService.ACTION_REFRESH);
             } catch (RuntimeException error) {
@@ -377,8 +373,8 @@ public final class MainActivity extends Activity {
                 current.enabled,
                 current.overlayPermissionGranted
             ).save(this);
-            if (current.enabled && hasOverlayPermission()) {
-                startOverlayService(OverlayService.ACTION_REFRESH);
+            if (current.enabled) {
+                refreshRunningService();
             }
         }
     }
