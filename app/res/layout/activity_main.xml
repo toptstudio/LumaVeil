@@ -183,7 +183,7 @@
                 android:hint="@string/hex_hint"
                 android:imeOptions="actionDone"
                 android:includeFontPadding="false"
-                android:inputType="textCapCharacters|textNoSuggestions"
+                android:inputType="text|textCapCharacters|textNoSuggestions"
                 android:maxLength="6"
                 android:paddingStart="14dp"
                 android:paddingTop="11dp"
