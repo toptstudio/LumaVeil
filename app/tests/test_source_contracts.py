@@ -1,0 +1,60 @@
+import re
+import unittest
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[1]
+ROOT = APP.parent
+
+
+def read(path):
+    return (APP / path).read_text(encoding="utf-8")
+
+
+class AndroidSourceContracts(unittest.TestCase):
+    def test_activity_uses_xml_and_preserves_all_xml_input_filters(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        layout = read("res/layout/activity_main.xml")
+        self.assertIn("setContentView(R.layout.activity_main)", activity)
+        self.assertIn("InputFilter[] existingFilters = hexInput.getFilters()", activity)
+        self.assertIn("System.arraycopy(existingFilters", activity)
+        self.assertIn('android:maxLength="6"', layout)
+        self.assertNotRegex(activity, r"new (?:LinearLayout|TextView|EditText|SeekBar)\\s*\\(")
+
+    def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("FLAG_NOT_TOUCHABLE", service)
+        self.assertIn("FLAG_LAYOUT_IN_SCREEN", service)
+        self.assertIn("params.setFitInsetsTypes(0)", service)
+        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", service)
+        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", service)
+
+    def test_state_schema_remains_compact_and_local(self):
+        settings = read("src/com/luma/veil/FilterSettings.java")
+        self.assertIn('private static final String H = "H", O = "O", OP = "OP", R = "R"', settings)
+        self.assertIn('"luma-veil.json"', settings)
+        self.assertNotIn("SharedPreferences", settings)
+
+    def test_r8_entry_points_are_kept_narrowly(self):
+        rules = read("proguard-rules.pro")
+        self.assertIn("com.luma.veil.MainActivity", rules)
+        self.assertIn("com.luma.veil.OverlayService", rules)
+        self.assertIn("allowoptimization", rules)
+        self.assertNotIn("-keep class com.luma.veil.** { *; }", rules)
+
+    def test_build_uses_r8_and_never_minifies_original_sources(self):
+        build = read("build.sh")
+        self.assertIn("com.android.tools.r8.R8", build)
+        self.assertIn('--pg-conf "$PROJECT_DIR/proguard-rules.pro"', build)
+        self.assertIn('cp -a "$PROJECT_DIR/src" "$WORK_DIR/src"', build)
+        self.assertIn('cp -a "$PROJECT_DIR/res" "$WORK_DIR/res"', build)
+        self.assertIn('--app-root "$WORK_DIR"', build)
+        self.assertNotIn('--app-root "$PROJECT_DIR"', build)
+
+    def test_no_android_log_calls_in_runtime_sources(self):
+        for path in (APP / "src").rglob("*.java"):
+            content = path.read_text(encoding="utf-8")
+            self.assertNotRegex(content, r"\\b(?:android\\.util\\.)?Log\\.(?:v|d|i|w|e|wtf)\\s*\\(")
+
+
+if __name__ == "__main__":
+    unittest.main()
