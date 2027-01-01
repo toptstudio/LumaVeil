@@ -266,16 +266,7 @@ public final class OverlayService extends Service {
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             );
-            if (Build.VERSION.SDK_INT >= 30) {
-                // Extend beneath transparent system bars and into the display cutout region.
-                // The system still renders protected status/navigation UI above application overlays.
-                params.setFitInsetsTypes(0);
-                params.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-            } else if (Build.VERSION.SDK_INT >= 28) {
-                params.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            }
+            OverlayCompat.configureOverlayWindow(params);
             params.gravity = Gravity.TOP | Gravity.START;
             params.setTitle(getString(R.string.overlay_description));
             windowManager.addView(view, params);
