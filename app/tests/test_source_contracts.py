@@ -68,6 +68,15 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
 
+    def test_settings_persistence_failures_are_logged_without_exposing_saved_values(self):
+        source = read("src/com/luma/veil/FilterSettings.java")
+        self.assertIn("Log.e(TAG,\"Could not read saved filter settings", source)
+        self.assertIn("Log.e(TAG,\"Could not persist filter settings.", source)
+        self.assertIn("Log.e(TAG,\"Could not roll back the failed settings write.", source)
+        self.assertIn("AtomicFile", source)
+        self.assertNotIn("Log.e(TAG,hexColor", source)
+        self.assertNotIn("Log.e(TAG,json.toString()", source)
+
     def test_state_schema_remains_compact_and_local(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT"', settings)
@@ -557,6 +566,8 @@ class AndroidSourceContracts(unittest.TestCase):
                 self.assertIn("Log.w(TAG,", content)
             elif path.name == "OverlayCompat.java":
                 self.assertIn("Log.e(\"LumaVeilStart\"", content)
+            elif path.name == "FilterSettings.java":
+                self.assertIn("Log.e(TAG,", content)
             else:
                 self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
 
