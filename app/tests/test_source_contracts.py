@@ -80,6 +80,19 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("window.setNavigationBarColor(Color.TRANSPARENT)", activity)
         self.assertIn("window.setNavigationBarContrastEnforced(false)", activity)
 
+    def test_activity_reuses_snapshots_without_duplicate_focus_loss_saves(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("private FilterSettings ensureRunningService(FilterSettings settings)", activity)
+        self.assertIn("current.withOpacity(opacity)", activity)
+        self.assertIn("current.withHexColor(normalized)", activity)
+        self.assertNotIn("setOnFocusChangeListener", activity)
+
+    def test_service_state_broadcast_has_no_unused_payload_fields(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertNotIn("EXTRA_RUNNING", service)
+        self.assertNotIn("EXTRA_OVERLAY_PERMISSION", service)
+        self.assertNotIn("changed.putExtra(", service)
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")

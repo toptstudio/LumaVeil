@@ -164,11 +164,10 @@ def shrink_resources(root, java_files):
         if key in live:
             continue
         live.add(key)
-        pending.extend(
-            resource
-            for resource in edges.get(key, ())
-            if resource in inventory and resource not in live
-        )
+        for resource in edges.get(key, ()):
+            if resource in inventory and resource not in live:
+                pending.append(resource)
+            pending.extend(styleable_owners.get(resource, ()))
 
     unused = set(inventory) - live
     for key in unused:

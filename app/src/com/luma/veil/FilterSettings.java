@@ -6,7 +6,6 @@ import android.util.AtomicFile;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -61,8 +60,6 @@ public final class FilterSettings {
                 state.save(context);
             }
             return state;
-        } catch (FileNotFoundException missing) {
-            return defaults(context);
         } catch (Exception invalid) {
             return defaults(context);
         }
@@ -97,12 +94,22 @@ public final class FilterSettings {
         );
     }
 
+    public FilterSettings withHexColor(String hex) {
+        return new FilterSettings(hex, opacityPercent, enabled, overlayPermissionGranted);
+    }
+
+    public FilterSettings withOpacity(int opacity) {
+        return new FilterSettings(hexColor, opacity, enabled, overlayPermissionGranted);
+    }
+
+    public FilterSettings withOverlayPermission(boolean granted) {
+        return new FilterSettings(hexColor, opacityPercent, enabled && granted, granted);
+    }
+
     public static FilterSettings setEnabled(Context context, boolean enabled) {
         FilterSettings current = load(context);
         boolean permission = OverlayCompat.hasPermission(context);
-        FilterSettings next = new FilterSettings(
-            current.hexColor, current.opacityPercent, enabled && permission, permission
-        );
+        FilterSettings next = current.withOverlayPermission(permission).withEnabled(enabled);
         if (current.enabled != next.enabled
             || current.overlayPermissionGranted != next.overlayPermissionGranted) {
             next.save(context);
@@ -112,14 +119,11 @@ public final class FilterSettings {
 
     public static FilterSettings setOverlayPermission(Context context, boolean granted) {
         FilterSettings current = load(context);
-        boolean running = granted && current.enabled;
-        if (current.overlayPermissionGranted == granted && current.enabled == running
+        FilterSettings next = current.withOverlayPermission(granted);
+        if (current.overlayPermissionGranted == granted && current.enabled == next.enabled
             && settingsFile(context).getBaseFile().isFile()) {
             return current;
         }
-        FilterSettings next = new FilterSettings(
-            current.hexColor, current.opacityPercent, running, granted
-        );
         next.save(context);
         return next;
     }

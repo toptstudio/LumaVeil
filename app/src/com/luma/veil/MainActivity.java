@@ -217,12 +217,7 @@ public final class MainActivity extends Activity {
                     refreshStatus(current);
                     return;
                 }
-                FilterSettings next = new FilterSettings(
-                    current.hexColor,
-                    opacity,
-                    current.enabled,
-                    current.overlayPermissionGranted
-                );
+                FilterSettings next = current.withOpacity(opacity);
                 next.save(MainActivity.this);
                 refreshRunningService(next);
             }
@@ -378,12 +373,7 @@ public final class MainActivity extends Activity {
         FilterSettings current = readCurrentSettings();
         boolean changed = !normalized.equals(current.hexColor);
         if (changed) {
-            FilterSettings next = new FilterSettings(
-                normalized,
-                current.opacityPercent,
-                current.enabled,
-                current.overlayPermissionGranted
-            );
+            FilterSettings next = current.withHexColor(normalized);
             next.save(this);
             if (current.enabled) {
                 refreshRunningService(next);
