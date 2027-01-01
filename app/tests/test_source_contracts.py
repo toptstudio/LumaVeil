@@ -604,8 +604,9 @@ class AndroidSourceContracts(unittest.TestCase):
             "findViewById(R.id.game_pause_button).setOnClickListener(view->pauseBeforeGaming())",
             activity,
         )
-        self.assertIn("current.withEnabled(false).save(this)", activity)
-        self.assertIn("stopService(new Intent(this,OverlayService.class))", activity)
+        pause_method = activity.split("privatevoidpauseBeforeGaming", 1)[1].split("privatevoidopenNotificationSettings", 1)[0]
+        self.assertIn("OverlayCompat.stopFilter(this)", pause_method)
+        self.assertNotIn("stopService(newIntent(this,OverlayService.class))", pause_method)
         self.assertIn("FLAG_NOT_TOUCHABLE", service)
         self.assertIn("Free Fire", strings["settings_game_compatibility_detail"])
         self.assertIn("PUBG Mobile", strings["settings_game_compatibility_detail"])
@@ -630,7 +631,7 @@ class AndroidSourceContracts(unittest.TestCase):
         compat = read("src/com/luma/veil/OverlayCompat.java")
         self.assertIn("Tile.STATE_ACTIVE", tile_source)
         self.assertIn("Tile.STATE_INACTIVE", tile_source)
-        self.assertIn("settings.withEnabled(false)", tile_source)
+        self.assertIn("OverlayCompat.stopFilter(this)", tile_source)
         self.assertIn("settings.withEnabled(true)", tile_source)
         self.assertIn("OverlayCompat.hasPermission(this)", tile_source)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", tile_source)
@@ -649,12 +650,61 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
         self.assertIn("channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertIn("ACTION_STOP", service)
-        self.assertIn("paused while the screen is locked", strings["notification_locked_text"])
+        self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
+        self.assertIn("tap Turn off to stop it", strings["notification_locked_text"])
         self.assertIn("Quick Settings tile", strings["notification_text"])
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("if(!OverlayCompat.hasNotificationAccess(this))", activity)
         self.assertIn("grantResults[0]!=PackageManager.PERMISSION_GRANTED){", activity)
         self.assertIn("return;}startFilter(readCurrentSettings())", activity)
+
+
+    def test_all_stop_controls_share_one_json_state_refresh_path(self):
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        main = read("src/com/luma/veil/MainActivity.java")
+        settings = read("src/com/luma/veil/SettingsActivity.java")
+        tile = read("src/com/luma/veil/PauseTileService.java")
+        service = read("src/com/luma/veil/OverlayService.java")
+        filter_settings = read("src/com/luma/veil/FilterSettings.java")
+        self.assertIn("FilterSettings.setEnabled(context,false)", compat)
+        self.assertIn("context.stopService(newIntent(context,OverlayService.class))", compat)
+        self.assertIn("context.sendBroadcast(changed)", compat)
+        self.assertIn("TileService.requestListeningState", compat)
+        self.assertIn('FILE="luma-veil.json"', filter_settings)
+        self.assertIn("OverlayCompat.stopFilter(this)", main)
+        self.assertIn("OverlayCompat.stopFilter(this)", settings)
+        self.assertIn("OverlayCompat.stopFilter(this)", tile)
+        self.assertIn("publishState(settings);removeFilterWindow()", service)
+
+    def test_quick_settings_tile_requests_refresh_after_external_stop(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        tile = next(
+            node for node in manifest.find("application").findall("service")
+            if node.attrib.get(android + "name") == "com.luma.veil.PauseTileService"
+        )
+        metadata = {node.attrib.get(android + "name"): node.attrib.get(android + "value") for node in tile.findall("meta-data")}
+        self.assertEqual(metadata.get("android.service.quicksettings.ACTIVE_TILE"), "true")
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("Api24.requestTileRefresh(context)", compat)
+        self.assertIn("newComponentName(context,PauseTileService.class)", compat)
+
+    def test_settings_offers_direct_lock_screen_notification_controls(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        self.assertIn("@+id/notification_settings_button", ids)
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        self.assertIn("R.id.notification_settings_button", activity)
+        self.assertIn("Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS", activity)
+        self.assertIn("Settings.EXTRA_CHANNEL_ID", activity)
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("Notification.VISIBILITY_PUBLIC", service)
+        self.assertIn("channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])
+        self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
 
 
 if __name__ == "__main__":
