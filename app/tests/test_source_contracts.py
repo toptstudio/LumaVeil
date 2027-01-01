@@ -411,7 +411,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("Build.getSerial", activity)
         self.assertIn("exact Model or Model number", strings["device_model_steps"])
         self.assertIn("official product or support page", strings["device_model_steps"])
-        self.assertIn("LTPO is a backplane/refresh technology", strings["device_model_terms"])
+        self.assertNotIn("device_model_terms", strings)
         self.assertIn("Never share your IMEI, serial number", strings["device_model_privacy_note"])
         self.assertIn("cannot read your panel type", strings["display_general_note"])
 
@@ -563,7 +563,7 @@ class AndroidSourceContracts(unittest.TestCase):
             strings["device_model_steps"].split("\n\n"),
             [
                 "1. Open About phone and note the exact Model or Model number (menu wording varies).",
-                "2. Check that exact regional variant on the manufacturer's official product or support page.",
+                "2. Check that exact regional variant on the manufacturer\\'s official product or support page.",
                 "3. Under Display, confirm OLED/AMOLED, LCD/IPS/TFT, Mini-LED LCD or E-Ink/ePaper before selecting it here.",
             ],
         )
