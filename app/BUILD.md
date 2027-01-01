@@ -12,6 +12,7 @@ app/
 ├── BUILD.md
 ├── NOTICE.md
 ├── build.sh
+├── minify.py
 ├── gen-debug-key.sh
 ├── proguard-rules.pro
 ├── res/
@@ -26,7 +27,7 @@ Generated build files are written to `.build/` and `bin/`. Local debug keystores
 - JDK 17 or newer: `java`, `javac`, `keytool`, and `jar`.
 - Android SDK Platform 37.0 (API level 37).
 - Android SDK Build Tools 37.0.0: `aapt2`, `zipalign`, and `apksigner`.
-- `curl`, `zip`, `unzip`, and Bash.
+- `curl`, `zip`, `unzip`, Bash, and Python 3.
 - Optional local ultra compression: `advzip` from the `advancecomp` package. GitHub Actions installs it automatically; local builds fall back to ZIP level 9 if it is unavailable.
 
 Set your SDK location if needed, then run:
@@ -37,7 +38,7 @@ cd app
 bash build.sh
 ```
 
-The build compiles resources with AAPT2, then applies compact entries, sparse encoding, collapsed names, shortened paths and value deduplication. UI text and fixed theme colours are kept as Java constants where practical; only data required by Android's resource system remains in the resource table. R8 shrinks, optimizes and obfuscates the compiled bytecode. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. Source Java/XML remains readable: Java whitespace is discarded by compilation and XML is compiled by AAPT2, so stripping source whitespace does not reduce the APK.
+Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; R8 then performs release shrinking, optimization, obfuscation and debug-log removal with narrow Android component keep rules. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation.
 
 ## Persistent GitHub Actions signing
 

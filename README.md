@@ -17,9 +17,9 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a Java-only build pipeline without Gradle or third-party UI libraries. Most interface copy is already compiled from Java string literals; fixed theme colours are Java constants, avoiding named colour entries in the resource table. AAPT2 compacts and shortens compiled resources, R8 shrinks and minifies DEX, and Zopfli recompresses APK ZIP entries at maximum compatible DEFLATE settings. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java/XML source remains readable because source whitespace does not affect compiled APK size.
+The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. R8 performs release code shrinking, optimization, obfuscation and debug-log removal; AAPT2 compacts the live resource set; Zopfli recompresses APK entries. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java compilation omits local-variable debug metadata.
 
-See [app/BUILD.md](app/BUILD.md) for local build instructions.
+See [app/BUILD.md](app/BUILD.md) for local build instructions. Python 3 is required by the source/resource minifier.
 
 ## GitHub Actions and signing
 

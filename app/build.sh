@@ -36,7 +36,7 @@ need() {
     command -v "$1" >/dev/null 2>&1 || fail "Required command '$1' is missing."
 }
 
-for tool in java javac keytool curl zip unzip jar; do
+for tool in java javac keytool curl zip unzip jar python3; do
     need "$tool"
 done
 
@@ -105,6 +105,8 @@ jar tf "$ANDROID_JAR" >/dev/null
 
 rm -rf "$BUILD_DIR" "$BIN_DIR"
 mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$BIN_DIR" "$BUILD_DIR/reports"
+printf '[0/6] Minify Java/XML sources and shrink unused resources\n'
+python3 "$PROJECT_DIR/minify.py" --app-root "$PROJECT_DIR"
 
 printf '[1/6] Compile Android resources\n'
 "$AAPT2" compile --dir "$PROJECT_DIR/res" -o "$GEN_DIR/compiled-res.zip"
@@ -133,7 +135,7 @@ OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
 printf '[3/6] Compile Java sources\n'
 mapfile -d '' JAVA_SOURCES < <(find "$PROJECT_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
 [[ "${#JAVA_SOURCES[@]}" -gt 0 ]] || fail "No Java source files found."
-javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
+javac -g:none -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
     -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
 
 printf '[4/6] Shrink and convert bytecode with R8\n'

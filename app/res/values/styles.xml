@@ -1,18 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="Theme.LumaVeil" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#E8B978</item>
-        <item name="android:colorControlActivated">#E8B978</item>
-        <item name="android:colorControlNormal">#A5B2B8</item>
-        <item name="android:colorControlHighlight">#33E8B978</item>
-        <item name="android:colorBackground">#0C1218</item>
-        <item name="android:statusBarColor">#0C1218</item>
-        <item name="android:navigationBarColor">#0C1218</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#0C1218</item>
-        <item name="android:forceDarkAllowed">false</item>
-    </style>
-</resources>
+<?xml version="1.0" encoding="utf-8"?><resources><style name="Theme.LumaVeil" parent="@android:style/Theme.Material.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#E8B978</item><item name="android:colorControlActivated">#E8B978</item><item name="android:colorControlNormal">#A5B2B8</item><item name="android:colorControlHighlight">#33E8B978</item><item name="android:colorBackground">#0C1218</item><item name="android:statusBarColor">#0C1218</item><item name="android:navigationBarColor">#0C1218</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#0C1218</item><item name="android:forceDarkAllowed">false</item></style></resources>
