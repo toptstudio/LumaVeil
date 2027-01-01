@@ -691,6 +691,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("stopSelf()", stop)
         self.assertIn("Intentstop=newIntent(OverlayService.ACTION_STOP)", compat)
         self.assertIn("context.sendBroadcast(stop)", compat)
+        self.assertIn("publicstaticvoidrequestServiceStop(Contextcontext)", compat)
+        self.assertIn("requestServiceStop(context)", compat)
+        main = read("src/com/luma/veil/MainActivity.java")
+        settings = read("src/com/luma/veil/SettingsActivity.java")
+        self.assertIn("if(!granted)OverlayCompat.requestServiceStop(this)", main)
+        self.assertIn("if(!granted)OverlayCompat.requestServiceStop(this)", settings)
         self.assertNotIn("context.stopService(newIntent(context,OverlayService.class))", compat)
 
     def test_overlay_removal_failure_retries_even_after_manual_off(self):
