@@ -221,6 +221,13 @@ class AndroidSourceContracts(unittest.TestCase):
         )[1].split("onStartTrackingTouch", 1)[0]
         self.assertNotIn("FilterSettings.parseHex", listener)
         self.assertNotIn("currentHexColor()", listener)
+        load_controls = activity.split("privatevoidloadControls", 1)[1].split(
+            "privatevoidbindColorPreset", 1
+        )[0]
+        self.assertLess(
+            load_controls.index("updateColorPreview(settings)"),
+            load_controls.index("opacitySeekBar.setProgress(settings.opacityPercent)"),
+        )
 
     def test_primary_action_precedes_settings_and_uses_clear_touch_targets(self):
         layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
