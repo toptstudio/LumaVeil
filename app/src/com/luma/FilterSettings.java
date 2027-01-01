@@ -1,4 +1,4 @@
-package com.luma.veil.data;
+package com.luma;
 
 import android.content.Context;
 import android.graphics.Color;

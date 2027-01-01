@@ -8,7 +8,7 @@
     protected void onResume();
 }
 
--keep,allowoptimization public class com.luma.veil.overlay.OverlayService {
+-keep,allowoptimization public class com.luma.OverlayService {
     public <init>();
     public void onCreate();
     public int onStartCommand(...);

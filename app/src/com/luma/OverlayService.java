@@ -1,4 +1,4 @@
-package com.luma.veil.overlay;
+package com.luma;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -25,7 +25,6 @@ import android.widget.TextView;
 
 import com.luma.veil.MainActivity;
 import com.luma.veil.R;
-import com.luma.veil.data.FilterSettings;
 
 public final class OverlayService extends Service {
     public static final String ACTION_APPLY = "com.luma.veil.action.APPLY";
