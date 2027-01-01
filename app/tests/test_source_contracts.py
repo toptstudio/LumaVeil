@@ -354,7 +354,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Settings.ACTION_DISPLAY_SETTINGS", activity)
         self.assertNotIn("recommendedOpacity", settings + activity)
         self.assertNotIn("applyDisplaySuggestion", activity)
-        self.assertIn("Each OLED pixel emits its own light.", strings["display_recommendation_oled"])
+        self.assertIn("Each OLED pixel emits its own light", strings["display_recommendation_oled"])
         self.assertIn("backlight", strings["display_recommendation_lcd"])
         self.assertIn("local dimming", strings["display_recommendation_miniled"])
         self.assertIn("static E-Ink page", strings["display_recommendation_eink"])
