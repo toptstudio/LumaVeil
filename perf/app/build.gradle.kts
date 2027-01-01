@@ -39,6 +39,13 @@ android {
                 file("../../app/proguard-rules.pro")
             )
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isProfileable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
 
