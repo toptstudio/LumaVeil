@@ -1,4 +1,3 @@
-import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -33,7 +32,7 @@ def contrast_ratio(foreground, background):
 
 def read(path):
     content = (APP / path).read_text(encoding="utf-8")
-    return re.sub(r"\\s+", "", content) if path.endswith(".java") else content
+    return "".join(content.split()) if path.endswith(".java") else content
 
 
 class AndroidSourceContracts(unittest.TestCase):
