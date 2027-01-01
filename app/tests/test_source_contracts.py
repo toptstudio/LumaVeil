@@ -674,7 +674,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("OverlayCompat.stopFilter(this)", main)
         self.assertIn("OverlayCompat.stopFilter(this)", settings)
         self.assertIn("OverlayCompat.stopFilter(this)", tile)
-        self.assertIn("publishState(settings);removeFilterWindow()", service)
+        self.assertIn("removeFilterWindow();publishState(settings);stopSelf(startId)", service)
 
     def test_quick_settings_tile_requests_refresh_after_external_stop(self):
         android = "{http://schemas.android.com/apk/res/android}"
