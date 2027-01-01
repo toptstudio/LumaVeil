@@ -19,7 +19,6 @@
     <string name="error_invalid_hex">Enter exactly six HEX digits, such as FF8800</string>
     <string name="filter_strength">Filter strength</string>
     <string name="opacity_value">%1$d%%</string>
-    <string name="opacity_value_initial">38%</string>
     <string name="strength_help">Adjust how strongly the selected color is applied.</string>
     <string name="action_turn_on">Turn on filter</string>
     <string name="action_turn_off">Turn off filter</string>
