@@ -8,7 +8,6 @@ from pathlib import Path
 OPS=("...",">>>=","<<=",">>=",">>>","==","!=","<=",">=","&&","||","++","--","+=","-=","*=","/=","%=","&=","|=","^=","->","::","<<",">>")
 OP_PREFIXES={op[:n] for op in OPS for n in range(2,len(op)+1)}
 NUMBER=re.compile(r"(?:0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?|(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?[fFdDlL]?)")
-IMPORT=re.compile(r"^\s*import\s+(?:static\s+)?([\w.$]+)\s*;",re.M)
 RESOURCE_REF=re.compile(r"[@?]\+?(?:(?P<pkg>[A-Za-z0-9_.]+):)?(?P<type>[A-Za-z_][A-Za-z0-9_]*)/(?P<name>[A-Za-z_][A-Za-z0-9_.]*)")
 JAVA_RESOURCE_REF=re.compile(r"\bR\.(?P<type>[A-Za-z_]\w*)\.(?P<name>[A-Za-z_]\w*)\b")
 RENAMES={
@@ -64,12 +63,28 @@ def render_java(tokens):
 
 def minify_java(path,onclick_names):
  source=path.read_text(encoding="utf-8");tokens=java_tokens(source)
+ import_ranges=[];skip=set()
+ for i,(token,kind) in enumerate(tokens):
+  if token!="import" or kind!="word" or i in skip:continue
+  j=i+1
+  if j<len(tokens) and tokens[j][0]=="static":j+=1
+  last=None;wildcard=False
+  while j<len(tokens) and tokens[j][0]!=";":
+   if tokens[j][0]=="*":wildcard=True
+   if tokens[j][1]=="word":last=tokens[j][0]
+   j+=1
+  if j<len(tokens):
+   import_ranges.append((i,j,last,wildcard))
+   skip.update(range(i,j+1))
  counts=defaultdict(int)
- for token,kind in tokens:
-  if kind=="word":counts[token]+=1
- unused={m.group(0) for m in IMPORT.finditer(source) if not m.group(1).endswith(".*") and counts[m.group(1).split(".")[-1]]==1}
- if unused:
-  source=IMPORT.sub(lambda m:"" if m.group(0) in unused else m.group(0),source);tokens=java_tokens(source)
+ for i,(token,kind) in enumerate(tokens):
+  if i not in skip and kind=="word":counts[token]+=1
+ unused_ranges=[]
+ for start,end,last,wildcard in import_ranges:
+  if not wildcard and last and counts[last]==0:unused_ranges.append((start,end))
+ if unused_ranges:
+  remove={i for start,end in unused_ranges for i in range(start,end+1)}
+  tokens=[item for i,item in enumerate(tokens) if i not in remove]
  rename=dict(RENAMES.get(path.name,{}))
  if re.search(r"\b(?:getDeclaredMethod|getDeclaredField|getMethod|getField|forName)\s*\(",source):rename.clear()
  for handler in onclick_names:
@@ -87,13 +102,26 @@ def namespaces(source):
  for prefix,uri in re.findall(r"\bxmlns(?::([A-Za-z_][\w.-]*))?\s*=\s*['\"]([^'\"]+)['\"]",source):
   ET.register_namespace(prefix or "",uri)
 
+def trim_xml_formatting(root):
+ text_tags={"string","string-array","plurals","array"}
+ parents={child:parent for parent in root.iter() for child in parent}
+ for node in root.iter():
+  tag=node.tag.rsplit("}",1)[-1]
+  parent=parents.get(node)
+  parent_tag=parent.tag.rsplit("}",1)[-1] if parent is not None else ""
+  preserve=tag in text_tags or parent_tag in text_tags
+  ancestor=node
+  while ancestor is not None and not preserve:
+   if ancestor.attrib.get("{http://www.w3.org/XML/1998/namespace}space")=="preserve":preserve=True
+   ancestor=parents.get(ancestor)
+  if node.text is not None and not node.text.strip() and not preserve:node.text=None
+  if node.tail is not None and not node.tail.strip() and parent_tag not in text_tags and not preserve:node.tail=None
+
 def minify_xml(path):
  source=path.read_text(encoding="utf-8");namespaces(source)
  parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=False))
  root=ET.fromstring(source,parser=parser)
- for node in root.iter():
-  if node.text is not None and not node.text.strip():node.text=None
-  if node.tail is not None and not node.tail.strip():node.tail=None
+ trim_xml_formatting(root)
  data=ET.tostring(root,encoding="utf-8",xml_declaration=True,short_empty_elements=True)
  path.write_bytes(data)
  return len(source.encode()),len(data)
@@ -158,7 +186,9 @@ def shrink_resources(root,java_files):
    if key_for_value(child) in unused:xml.remove(child);changed=True
   if changed:
    if not list(xml):path.unlink();removed_files.add(path)
-   else:path.write_bytes(ET.tostring(xml,encoding="utf-8",xml_declaration=True,short_empty_elements=True))
+   else:
+    trim_xml_formatting(xml)
+    path.write_bytes(ET.tostring(xml,encoding="utf-8",xml_declaration=True,short_empty_elements=True))
  return sorted(unused)
 
 def main():
