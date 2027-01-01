@@ -473,7 +473,7 @@ class AndroidSourceContracts(unittest.TestCase):
                          "Display access is unavailable. Allow access to start the filter again.")
 
 
-    def test_overlay_permission_return_opens_the_app_settings_destination(self):
+    def test_overlay_permission_return_opens_app_settings_only_if_still_denied(self):
         activity = read("src/com/luma/veil/MainActivity.java")
         settings_activity = read("src/com/luma/veil/SettingsActivity.java")
         self.assertIn('STATE_AWAITING_OVERLAY_PERMISSION="awaiting_overlay_permission"', activity)
@@ -484,7 +484,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn('Uri.parse("package:"+getPackageName())', activity)
         self.assertIn("catch(RuntimeExceptionerror)", activity)
         self.assertIn("if(awaitingOverlayPermission)", activity)
-        self.assertIn("if(settings.overlayPermissionGranted)navigate(SettingsActivity.class)", activity)
+        self.assertIn("if(!settings.overlayPermissionGranted)navigate(SettingsActivity.class)", activity)
+        self.assertNotIn("if(settings.overlayPermissionGranted)navigate(SettingsActivity.class)", activity)
         self.assertIn("syncRunningState()", activity)
         self.assertIn("styleNavigation(navigation,R.id.nav_settings)", settings_activity)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
