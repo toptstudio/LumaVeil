@@ -109,6 +109,18 @@ jobs:
           echo "Java source files: $JAVA_COUNT"
           echo "Resource files: $RESOURCE_COUNT"
 
+      - name: Restore stable CI debug signing key when configured
+        if: ${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 != '' }}
+        env:
+          LUMAVEIL_DEBUG_KEYSTORE_BASE64: ${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          printf '%s' "$LUMAVEIL_DEBUG_KEYSTORE_BASE64" | base64 --decode > app/debug.keystore
+          keytool -list -keystore app/debug.keystore -storetype JKS \
+            -storepass android -alias androiddebugkey >/dev/null
+          echo "Using the configured persistent LumaVeil development signing key."
+
       - name: Set monotonic testing build version code
         shell: bash
         run: |

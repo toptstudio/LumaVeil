@@ -64,7 +64,7 @@ To retrieve a build, open the repository's **Actions** tab, open the successful 
 app/bin/LumaVeil-Android.apk
 ```
 
-The APK is signed with a local development key. The key generated automatically in CI is temporary for that run, so an APK from a later run may require uninstalling the earlier build before installation. For repeatable update installs, configure a stable private signing keystore in GitHub Actions before distributing regular test builds. Never use the development key for production distribution.
+The APK is signed with a local development key. By default, CI generates a temporary key for each run, so a later APK may require uninstalling the earlier build before installation. For repeatable update installs, create a JKS debug keystore with `bash app/gen-debug-key.sh`, base64-encode it (for example, `base64 -w0 app/debug.keystore`), and save the output as the repository Actions secret `LUMAVEIL_DEBUG_KEYSTORE_BASE64`. The workflow restores and validates that key when the secret is configured. Keep this secret private and never use a development key for production distribution.
 
 ## Current implementation limits
 
