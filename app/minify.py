@@ -18,11 +18,12 @@ RENAMES={
 "suppressControlEvents":"a8","pendingFilterHex":"a9","stateReceiverRegistered":"aa",
 "serviceStateReceiver":"ab","hasOverlayPermission":"b0","registerStateReceiver":"b1",
 "unregisterStateReceiver":"b2","reconcileStateOnResume":"b3","refreshUiFromSettings":"b4",
-"buildScreen":"b5","loadControls":"b6","toggleFilter":"b7","applyFilter":"b8",
+"bindViews":"b5","loadControls":"b6","toggleFilter":"b7","applyFilter":"b8",
 "startFilter":"b9","stopFilter":"ba","refreshRunningService":"bb",
 "startOverlayService":"bc","openOverlayPermissionSettings":"bd",
 "applyValidHexInput":"be","saveSelectedColor":"bf","tintSeekBar":"bg",
-"refreshStatus":"bh","isHexDigit":"bi","prepareWindow":"bj","apply":"bk","BG":"c0","S":"c1","SR":"c2","B":"c3","PT":"c4","ST":"c5","A":"c6","AT":"c7","AB":"c8","card":"l0","label":"l1","actionButton":"l2","divider":"l3","rounded":"l4","space":"l5","spaceHorizontal":"l6","dp":"l7"
+"refreshStatus":"bh","applyDarkSystemBars":"bi","isHexDigit":"a4",
+"prepareWindow":"bj","apply":"bk","Api30Insets":"bl"
 },
 "FilterSettings.java":{
 "FILE":"a0","LIMIT":"a1","settingsFile":"a2","defaults":"a3","isHexDigit":"a4"
