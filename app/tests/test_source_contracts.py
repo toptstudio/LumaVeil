@@ -663,7 +663,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_SCREEN_OFF", service)
         self.assertIn("Intent.ACTION_USER_PRESENT", service)
         self.assertIn("if(isScreenLocked())", service)
-        self.assertIn("removeFilterWindow();updateNotification(true)", service)
+        self.assertIn("if(!removeFilterWindow())", service)
+        self.assertIn("updateNotification(true)", service)
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
@@ -677,6 +678,32 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("return;}startFilter(readCurrentSettings())", activity)
 
 
+    def test_manual_stop_broadcast_runs_overlay_cleanup_before_service_shutdown(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("filter.addAction(ACTION_STOP)", service)
+        self.assertIn("if(ACTION_STOP.equals(action)){handleManualStop();return;}", service)
+        stop = service.split("privatevoidhandleManualStop", 1)[1].split("privatevoidscheduleRecovery", 1)[0]
+        self.assertIn("FilterSettings.setEnabled(this,false)", stop)
+        self.assertIn("if(!removeFilterWindow())", stop)
+        self.assertIn("scheduleRecovery(", stop)
+        self.assertIn("stopSelf()", stop)
+        self.assertIn("Intentstop=newIntent(OverlayService.ACTION_STOP)", compat)
+        self.assertIn("context.sendBroadcast(stop)", compat)
+        self.assertNotIn("context.stopService(newIntent(context,OverlayService.class))", compat)
+
+    def test_overlay_removal_failure_retries_even_after_manual_off(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        recovery = service.split("privatefinalRunnablerecoveryRunnable", 1)[1].split("privatefinalBroadcastReceiver", 1)[0]
+        self.assertIn("if(!settings.overlayPermissionGranted||!settings.enabled)", recovery)
+        self.assertIn("if(!removeFilterWindow())", recovery)
+        self.assertIn("scheduleRecovery(", recovery)
+        on_start = service.split("publicintonStartCommand", 1)[1].split("privateFilterSettingssyncOverlayPermission", 1)[0]
+        stop = on_start.split("if(ACTION_STOP.equals(action))", 1)[1].split("FilterSettingssettings=syncOverlayPermission()", 1)[0]
+        self.assertIn("FilterSettings.setEnabled(this,false)", stop)
+        self.assertIn("returnSTART_STICKY", stop)
+        self.assertIn("removeFilterWindow()", stop)
+
     def test_all_stop_controls_share_one_json_state_refresh_path(self):
         compat = read("src/com/luma/veil/OverlayCompat.java")
         main = read("src/com/luma/veil/MainActivity.java")
@@ -685,7 +712,8 @@ class AndroidSourceContracts(unittest.TestCase):
         service = read("src/com/luma/veil/OverlayService.java")
         filter_settings = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn("FilterSettings.setEnabled(context,false)", compat)
-        self.assertIn("context.stopService(newIntent(context,OverlayService.class))", compat)
+        self.assertIn("stop.setPackage(context.getPackageName())", compat)
+        self.assertIn("context.sendBroadcast(stop)", compat)
         self.assertIn("context.sendBroadcast(changed)", compat)
         self.assertIn("TileService.requestListeningState", compat)
         self.assertIn('FILE="luma-veil.json"', filter_settings)
@@ -855,7 +883,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("returnSTART_STICKY", source)
         compat = read("src/com/luma/veil/OverlayCompat.java")
         self.assertIn("FilterSettings.setEnabled(context,false)", compat)
-        self.assertIn("context.stopService(newIntent(context,OverlayService.class))", compat)
+        self.assertIn("stop.setPackage(context.getPackageName())", compat)
+        self.assertIn("context.sendBroadcast(stop)", compat)
 
 
 if __name__ == "__main__":
