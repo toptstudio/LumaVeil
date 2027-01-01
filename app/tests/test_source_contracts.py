@@ -49,6 +49,10 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn('cp -a "$PROJECT_DIR/res" "$WORK_DIR/res"', build)
         self.assertIn('--app-root "$WORK_DIR"', build)
         self.assertNotIn('--app-root "$PROJECT_DIR"', build)
+        self.assertIn("com.android.tools.r8.R8", build)
+        self.assertIn('PROFGEN="${PROFGEN:-$SDK_ROOT/cmdline-tools/latest/bin/profgen}"', build)
+        self.assertIn("assets/dexopt/baseline.prof", build)
+        self.assertIn("assets/dexopt/baseline.profm", build)
 
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
