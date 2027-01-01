@@ -104,7 +104,7 @@ jar tf "$ANDROID_JAR" >/dev/null
 rm -rf "$BUILD_DIR" "$BIN_DIR"
 mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$BIN_DIR" "$BUILD_DIR/reports"
 
-printf '[1/5] Compile Android resources\n'
+printf '[1/6] Compile Android resources\n'
 "$AAPT2" compile --dir "$PROJECT_DIR/res" -o "$GEN_DIR/compiled-res.zip"
 "$AAPT2" link -I "$ANDROID_JAR" \
     --manifest "$PROJECT_DIR/AndroidManifest.xml" \
@@ -116,13 +116,24 @@ printf '[1/5] Compile Android resources\n'
     -o "$BIN_DIR/resources.apk" \
     "$GEN_DIR/compiled-res.zip"
 
-printf '[2/5] Compile Java sources\n'
+printf '[2/6] Optimize compiled Android resources\n'
+OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
+"$AAPT2" optimize \
+    --enable-compact-entries \
+    --collapse-resource-names \
+    --shorten-resource-paths \
+    --deduplicate-entry-values \
+    -o "$OPTIMIZED_RES_APK" \
+    "$BIN_DIR/resources.apk"
+[[ -s "$OPTIMIZED_RES_APK" ]] || fail "AAPT2 resource optimization produced no output."
+
+printf '[3/6] Compile Java sources\n'
 mapfile -d '' JAVA_SOURCES < <(find "$PROJECT_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
 [[ "${#JAVA_SOURCES[@]}" -gt 0 ]] || fail "No Java source files found."
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
     -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
 
-printf '[3/5] Shrink and convert bytecode with R8\n'
+printf '[4/6] Shrink and convert bytecode with R8\n'
 mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
 [[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
 java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
@@ -133,9 +144,9 @@ java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
 [[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
 
-printf '[4/5] Package and align APK\n'
+printf '[5/6] Package and align APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"
-cp "$BIN_DIR/resources.apk" "$UNSIGNED_APK"
+cp "$OPTIMIZED_RES_APK" "$UNSIGNED_APK"
 for dex_file in "${DEX_FILES[@]}"; do
     (cd "$DEX_DIR" && zip -9 -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
 done
@@ -143,7 +154,7 @@ done
 ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 "$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
 
-printf '[5/5] Sign and verify APK\n'
+printf '[6/6] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
     --v1-signing-enabled false \

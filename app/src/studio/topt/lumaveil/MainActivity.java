@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -46,7 +45,6 @@ public final class MainActivity extends Activity {
     private int ACCENT;
     private int ACCENT_TEXT;
     private int ACCENT_THUMB;
-    private int NOTE_TEXT;
 
     private EditText hexInput;
     private View colorPreview;
@@ -68,21 +66,13 @@ public final class MainActivity extends Activity {
         ACCENT = getColor(R.color.lv_accent);
         ACCENT_TEXT = getColor(R.color.lv_accent_text);
         ACCENT_THUMB = getColor(R.color.lv_accent_thumb);
-        NOTE_TEXT = getColor(R.color.lv_note_text);
     }
 
-    private void applySystemBarAppearance(Window window) {
-        boolean lightAppearance = (getResources().getConfiguration().uiMode
-            & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+    private void applyDarkSystemBars(Window window) {
         int flags = window.getDecorView().getSystemUiVisibility();
-        int lightBarFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) {
-            lightBarFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        }
-        if (lightAppearance) {
-            flags |= lightBarFlags;
-        } else {
-            flags &= ~lightBarFlags;
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
         window.getDecorView().setSystemUiVisibility(flags);
     }
@@ -104,7 +94,7 @@ public final class MainActivity extends Activity {
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
         }
-        applySystemBarAppearance(window);
+        applyDarkSystemBars(window);
         buildScreen();
         loadControls();
         refreshStatus();
@@ -326,14 +316,6 @@ public final class MainActivity extends Activity {
             dp(50)
         ));
         page.addView(space(14));
-
-        TextView note = label(
-            "A software overlay can dim or tint pixels; it does not change the panel backlight or capture screen content.",
-            11,
-            NOTE_TEXT
-        );
-        note.setGravity(Gravity.CENTER);
-        page.addView(note);
 
         hexInput.addTextChangedListener(new TextWatcher() {
             @Override

@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.LumaVeil" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.LumaVeil" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">@color/lv_accent</item>
         <item name="android:colorControlActivated">@color/lv_accent</item>
         <item name="android:colorControlNormal">@color/lv_secondary_text</item>
-        <item name="android:colorControlHighlight">#3398612F</item>
+        <item name="android:colorControlHighlight">#33E8B978</item>
         <item name="android:colorBackground">@color/lv_background</item>
         <item name="android:statusBarColor">@color/lv_background</item>
         <item name="android:navigationBarColor">@color/lv_background</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">@color/lv_background</item>
         <item name="android:forceDarkAllowed">false</item>

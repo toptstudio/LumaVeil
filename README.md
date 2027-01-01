@@ -4,7 +4,7 @@ LumaVeil is a tiny native Android screen-comfort app with a transparent display 
 
 ## Current implementation
 
-- Native Android controls with automatic light and dark appearance based on the system theme.
+- Native Android controls with a fixed dark appearance for nighttime use.
 - Transparent, non-touchable overlay shown over other apps after the user grants Android display-over-other-apps access.
 - Custom six-digit HEX tint and adjustable filter strength.
 - Floating, draggable LumaVeil shortcut.
@@ -17,7 +17,7 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a small Java-only build pipeline rather than Gradle or third-party UI libraries. R8 shrinks and optimizes the bytecode, and the APK build reports the final file size. The previous testing APK was 25,077 bytes; 20 KB is an optimisation goal, not a guaranteed limit. Essential manifest, DEX, and resource data must remain intact.
+The Android project lives directly in [app/](app/). It uses a small Java-only build pipeline rather than Gradle or third-party UI libraries. AAPT2 compacts and shortens compiled resource tables and paths; R8 shrinks, optimizes, repackages and obfuscates bytecode. The APK build reports the final file size. The previous testing APK was 25,077 bytes; 20 KB is an optimisation goal, not a guaranteed limit. Essential manifest, DEX, and resource data must remain intact.
 
 See [app/BUILD.md](app/BUILD.md) for local build instructions.
 

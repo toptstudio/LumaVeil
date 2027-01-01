@@ -36,7 +36,7 @@ cd app
 bash build.sh
 ```
 
-The build compiles resources with AAPT2, compiles Java with `javac`, shrinks and converts bytecode with R8, packages and aligns the APK, signs it, and verifies its package metadata, ZIP structure, and signature.
+The build compiles resources with AAPT2, optimizes the compiled resource table (compact entries, collapsed names, shortened paths and deduplicated values), compiles Java with `javac`, then uses R8 to shrink, optimize, repackage and obfuscate bytecode. It packages, aligns, signs and verifies the APK.
 
 ## Persistent GitHub Actions signing
 
@@ -55,7 +55,7 @@ A keystore must be private, unique to LumaVeil, and backed up securely. Never us
 
 ## APK size
 
-The project has no AndroidX, Compose, or other third-party runtime dependency. R8 runs in release mode, and the vector logo avoids a bundled bitmap. The previous APK was 25,077 bytes (about 24.5 KiB). A 20 KB result is a stretch goal; preserve required runtime code and resources rather than breaking the app to reach a number.
+The project has no AndroidX, Compose, JavaScript runtime, or other third-party runtime dependency. AAPT2 optimizes compiled Android resources, while R8 runs in release mode with code shrinking, optimization and obfuscation. The vector logo avoids a bundled bitmap. The previous APK was 25,077 bytes (about 24.5 KiB). A 20 KB result is a stretch goal; preserve required runtime code and resources rather than breaking the app to reach a number.
 
 ## Output
 
