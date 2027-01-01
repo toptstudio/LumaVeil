@@ -20,12 +20,18 @@ Requirements:
 - JDK 17
 - Android SDK Platform 36
 - Android Gradle Plugin 9.6.0
-- Gradle 9.9.3
+- Gradle 9.9.3 (downloaded automatically by the Gradle wrapper)
 
 From this directory, run:
 
 ```bash
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
+```
+
+On Windows, run:
+
+```bat
+gradlew.bat :app:assembleDebug
 ```
 
 The debug APK is generated at:

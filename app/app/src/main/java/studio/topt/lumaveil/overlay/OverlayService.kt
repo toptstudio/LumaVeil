@@ -32,7 +32,6 @@ class OverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var filterView: View? = null
     private var bubbleView: TextView? = null
-    private var bubbleParams: WindowManager.LayoutParams? = null
     private var receiverRegistered = false
 
     private val configurationReceiver = object : BroadcastReceiver() {
@@ -143,11 +142,11 @@ class OverlayService : Service() {
 
     private fun showOrUpdateFilter(settings: FilterSettings) {
         val color = FilterSettings.parseHex(settings.hexColor) ?: Color.BLACK
-        val alpha = (settings.opacityPercent.coerceIn(0, MAX_OPACITY_PERCENT) * 255 / 100)
+        val alpha = settings.opacityPercent.coerceIn(0, MAX_OPACITY_PERCENT) * 255 / 100
         val overlayColor = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
         if (filterView == null) {
-            filterView = View(this).apply {
+            val view = View(this).apply {
                 setBackgroundColor(overlayColor)
                 contentDescription = "LumaVeil screen color filter"
             }
@@ -163,7 +162,8 @@ class OverlayService : Service() {
                 gravity = Gravity.TOP or Gravity.START
                 title = "LumaVeil screen filter"
             }
-            windowManager.addView(filterView, params)
+            windowManager.addView(view, params)
+            filterView = view
         } else {
             filterView?.setBackgroundColor(overlayColor)
         }
@@ -206,9 +206,8 @@ class OverlayService : Service() {
         }
 
         attachDragBehavior(bubble, params)
-        bubbleView = bubble
-        bubbleParams = params
         windowManager.addView(bubble, params)
+        bubbleView = bubble
     }
 
     private fun attachDragBehavior(view: TextView, params: WindowManager.LayoutParams) {
@@ -262,7 +261,6 @@ class OverlayService : Service() {
         val current = bubbleView ?: return
         runCatching { windowManager.removeView(current) }
         bubbleView = null
-        bubbleParams = null
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
