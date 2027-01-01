@@ -81,7 +81,7 @@ def minify_java(path,onclick_names):
   if new in conflicts:rename.pop(old,None)
  tokens=[(rename.get(t,t) if k=="word" else t,k) for t,k in tokens]
  output=render_java(tokens);path.write_text(output,encoding="utf-8")
- return len(source.encode()),len(output.encode()),len(unused),len(rename)
+ return len(source.encode()),len(output.encode()),len(unused_ranges),len(rename)
 
 def namespaces(source):
  for prefix,uri in re.findall(r"\bxmlns(?::([A-Za-z_][\w.-]*))?\s*=\s*['\"]([^'\"]+)['\"]",source):
