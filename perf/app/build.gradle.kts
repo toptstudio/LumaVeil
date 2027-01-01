@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.luma.veil"
     compileSdk = 37
+    enableKotlin = false
 
     defaultConfig {
         applicationId = "com.luma.veil"
