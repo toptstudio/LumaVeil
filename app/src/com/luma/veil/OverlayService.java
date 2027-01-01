@@ -37,12 +37,16 @@ public final class OverlayService extends Service {
     private boolean receiverRegistered;
     private boolean appOpsWatcherRegistered;
     private boolean serviceDestroyed;
+    private boolean foregroundStarted;
+    private boolean hasPublishedState;
+    private boolean lastPublishedRunning;
+    private boolean lastPublishedPermission;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver configurationReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            refreshWindows();
+            refreshWindows(syncOverlayPermission());
         }
     };
 
@@ -85,32 +89,34 @@ public final class OverlayService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
-            FilterSettings.setEnabled(this, false);
+            FilterSettings settings = FilterSettings.setEnabled(this, false);
             removeFilterWindow();
-            publishState();
+            publishState(settings);
             stopSelf(startId);
             return START_NOT_STICKY;
         }
 
-        if (!syncOverlayPermission()) {
+        FilterSettings settings = syncOverlayPermission();
+        if (!settings.overlayPermissionGranted) {
             removeFilterWindow();
-            publishState();
+            publishState(settings);
             stopSelf(startId);
             return START_NOT_STICKY;
         }
 
         if (ACTION_APPLY.equals(action)) {
-            FilterSettings.setEnabled(this, true);
-        } else if (!FilterSettings.load(this).enabled) {
+            settings = settings.withEnabled(true);
+            settings.save(this);
+        } else if (!settings.enabled) {
             removeFilterWindow();
-            publishState();
+            publishState(settings);
             stopSelf(startId);
             return START_NOT_STICKY;
         }
 
         try {
             startAsForeground();
-            if (!refreshWindows()) {
+            if (!refreshWindows(settings)) {
                 stopSelf(startId);
                 return START_NOT_STICKY;
             }
@@ -122,10 +128,9 @@ public final class OverlayService extends Service {
         }
     }
 
-    private boolean syncOverlayPermission() {
+    private FilterSettings syncOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
-        FilterSettings.setOverlayPermission(this, granted);
-        return granted;
+        return FilterSettings.setOverlayPermission(this, granted);
     }
 
     private void handleOverlayPermissionChanged() {
@@ -133,18 +138,18 @@ public final class OverlayService extends Service {
             return;
         }
         try {
-            boolean granted = syncOverlayPermission();
-            if (!granted) {
+            FilterSettings settings = syncOverlayPermission();
+            if (!settings.overlayPermissionGranted) {
                 removeFilterWindow();
-                publishState();
+                publishState(settings);
                 stopSelf();
                 return;
             }
 
-            if (FilterSettings.load(this).enabled) {
-                refreshWindows();
+            if (settings.enabled) {
+                refreshWindows(settings);
             } else {
-                publishState();
+                publishState(settings);
             }
         } catch (RuntimeException ignored) {
             stopAfterFailure();
@@ -152,6 +157,9 @@ public final class OverlayService extends Service {
     }
 
     private void startAsForeground() {
+        if (foregroundStarted) {
+            return;
+        }
         String channelId = "lumaveil_filter";
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -201,20 +209,20 @@ public final class OverlayService extends Service {
         } else {
             startForeground(NOTIFICATION_ID, builder.build());
         }
+        foregroundStarted = true;
     }
 
-    private boolean refreshWindows() {
-        if (!syncOverlayPermission()) {
+    private boolean refreshWindows(FilterSettings settings) {
+        if (!settings.overlayPermissionGranted) {
             removeFilterWindow();
-            publishState();
+            publishState(settings);
             stopSelf();
             return false;
         }
 
-        FilterSettings settings = FilterSettings.load(this);
         if (!settings.enabled) {
             removeFilterWindow();
-            publishState();
+            publishState(settings);
             stopSelf();
             return false;
         }
@@ -225,7 +233,7 @@ public final class OverlayService extends Service {
             } else {
                 showOrUpdateFilter(settings);
             }
-            publishState();
+            publishState(settings);
             return true;
         } catch (RuntimeException ignored) {
             stopAfterFailure();
@@ -258,6 +266,16 @@ public final class OverlayService extends Service {
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             );
+            if (Build.VERSION.SDK_INT >= 30) {
+                // Extend beneath transparent system bars and into the display cutout region.
+                // The system still renders protected status/navigation UI above application overlays.
+                params.setFitInsetsTypes(0);
+                params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                params.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
             params.gravity = Gravity.TOP | Gravity.START;
             params.setTitle(getString(R.string.overlay_description));
             windowManager.addView(view, params);
@@ -269,17 +287,27 @@ public final class OverlayService extends Service {
 
     private void stopAfterFailure() {
         removeFilterWindow();
-        FilterSettings.setEnabled(this, false);
-        publishState();
+        FilterSettings settings = FilterSettings.setEnabled(this, false);
+        publishState(settings);
         stopSelf();
     }
 
-    private void publishState() {
-        FilterSettings settings = FilterSettings.load(this);
+    private void publishState(FilterSettings settings) {
+        boolean running = settings.enabled;
+        boolean permission = settings.overlayPermissionGranted;
+        if (hasPublishedState
+            && lastPublishedRunning == running
+            && lastPublishedPermission == permission) {
+            return;
+        }
+        lastPublishedRunning = running;
+        lastPublishedPermission = permission;
+        hasPublishedState = true;
+
         Intent changed = new Intent(ACTION_STATE_CHANGED);
         changed.setPackage(getPackageName());
-        changed.putExtra(EXTRA_RUNNING, settings.enabled ? 1 : 0);
-        changed.putExtra(EXTRA_OVERLAY_PERMISSION, settings.overlayPermissionGranted ? 1 : 0);
+        changed.putExtra(EXTRA_RUNNING, running ? 1 : 0);
+        changed.putExtra(EXTRA_OVERLAY_PERMISSION, permission ? 1 : 0);
         sendBroadcast(changed);
     }
 
@@ -300,8 +328,8 @@ public final class OverlayService extends Service {
 
         FilterSettings settings = FilterSettings.load(this);
         if (settings.enabled) {
-            FilterSettings.setEnabled(this, false);
-            publishState();
+            settings = FilterSettings.setEnabled(this, false);
+            publishState(settings);
         }
 
         removeFilterWindow();
