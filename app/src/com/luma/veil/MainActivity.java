@@ -406,7 +406,8 @@ public final class MainActivity extends Activity {
         FilterSettings settings = FilterSettings.load(this);
         permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
 
-        if (settings.enabled) {
+        boolean enabled = hasPermission && settings.enabled;
+        if (enabled) {
             filterActionButton.setText(R.string.action_turn_off);
             filterActionButton.setTextColor(getResources().getColor(R.color.text_primary));
             filterActionButton.setBackgroundResource(R.drawable.bg_button_secondary);
@@ -418,16 +419,13 @@ public final class MainActivity extends Activity {
             filterActionButton.setContentDescription(getString(R.string.action_turn_on));
         }
 
-        if (!hasPermission) {
-            statusTitle.setText(R.string.status_off_title);
-            statusDetail.setText(R.string.status_permission_missing);
-        } else if (!settings.enabled) {
-            statusTitle.setText(R.string.status_off_title);
-            statusDetail.setText(R.string.status_off_detail);
-        } else {
-            statusTitle.setText(R.string.status_on_title);
-            statusDetail.setText(R.string.status_on_detail);
-        }
+        statusTitle.setText(
+            enabled ? R.string.status_on_title : R.string.status_off_title
+        );
+        int detail = enabled
+            ? R.string.status_on_detail
+            : hasPermission ? R.string.status_off_detail : R.string.status_permission_missing;
+        statusDetail.setText(detail);
     }
 
     private static final class Api30Insets {
