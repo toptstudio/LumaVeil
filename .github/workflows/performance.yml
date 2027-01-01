@@ -5,15 +5,6 @@ name: Performance and Edge-to-Edge Checks
 
 on:
   workflow_dispatch:
-  push:
-    branches: [Android]
-    paths:
-      - "perf/**"
-      - "app/src/**"
-      - "app/res/**"
-      - "app/AndroidManifest.xml"
-      - "app/proguard-rules.pro"
-      - ".github/workflows/performance.yml"
 
 permissions:
   contents: read
