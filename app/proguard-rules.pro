@@ -28,5 +28,11 @@
     public android.os.IBinder onBind(android.content.Intent);
 }
 
+-keep,allowoptimization class com.luma.veil.PauseTileService {
+    public <init>();
+    public void onStartListening();
+    public void onClick();
+}
+
 # Keep runtime annotation metadata needed by framework/tooling inspection.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

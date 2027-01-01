@@ -81,7 +81,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_r8_entry_points_are_kept_narrowly(self):
         rules = read("proguard-rules.pro")
-        for name in ("MainActivity", "SettingsActivity", "DisplayGuideActivity", "OverlayService"):
+        for name in ("MainActivity", "SettingsActivity", "DisplayGuideActivity", "OverlayService", "PauseTileService"):
             self.assertIn("com.luma.veil." + name, rules)
         self.assertIn("allowoptimization", rules)
         self.assertNotIn("-keep class com.luma.veil.** { *; }", rules)
@@ -613,6 +613,48 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("No screen-filter app can promise zero ban risk", strings["settings_game_compatibility_detail"])
         self.assertNotIn("PACKAGE_USAGE_STATS", manifest)
         self.assertNotIn("BIND_ACCESSIBILITY_SERVICE", manifest)
+
+
+    def test_quick_settings_tile_is_registered_and_permission_gated(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        tile = next(
+            node for node in manifest.find("application").findall("service")
+            if node.attrib.get(android + "name") == "com.luma.veil.PauseTileService"
+        )
+        self.assertEqual(tile.attrib.get(android + "exported"), "true")
+        self.assertEqual(tile.attrib.get(android + "permission"), "android.permission.BIND_QUICK_SETTINGS_TILE")
+        self.assertEqual(tile.find("intent-filter/action").attrib.get(android + "name"), "android.service.quicksettings.action.QS_TILE")
+        self.assertEqual(tile.attrib.get(android + "icon"), "@drawable/ic_qs_lumaveil")
+        tile_source = read("src/com/luma/veil/PauseTileService.java")
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("Tile.STATE_ACTIVE", tile_source)
+        self.assertIn("Tile.STATE_INACTIVE", tile_source)
+        self.assertIn("settings.withEnabled(false)", tile_source)
+        self.assertIn("settings.withEnabled(true)", tile_source)
+        self.assertIn("OverlayCompat.hasPermission(this)", tile_source)
+        self.assertIn("OverlayCompat.hasNotificationAccess(this)", tile_source)
+        self.assertIn("NotificationManager.IMPORTANCE_NONE", compat)
+
+    def test_lock_screen_suppresses_overlay_and_exposes_public_stop_notification(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertIn("KeyguardManager", service)
+        self.assertIn("isKeyguardLocked()", service)
+        self.assertIn("Intent.ACTION_SCREEN_OFF", service)
+        self.assertIn("Intent.ACTION_USER_PRESENT", service)
+        self.assertIn("if(isScreenLocked())", service)
+        self.assertIn("removeFilterWindow();updateNotification(true)", service)
+        self.assertIn("Notification.VISIBILITY_PUBLIC", service)
+        self.assertIn("channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        self.assertIn("ACTION_STOP", service)
+        self.assertIn("paused while the screen is locked", strings["notification_locked_text"])
+        self.assertIn("Quick Settings tile", strings["notification_text"])
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("if(!OverlayCompat.hasNotificationAccess(this))", activity)
+        self.assertIn("grantResults[0]!=PackageManager.PERMISSION_GRANTED){", activity)
+        self.assertIn("return;}startFilter(readCurrentSettings())", activity)
 
 
 if __name__ == "__main__":
