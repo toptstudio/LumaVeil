@@ -23,8 +23,6 @@ import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-import java.util.Locale;
-
 import studio.topt.lumaveil.MainActivity;
 import studio.topt.lumaveil.R;
 import studio.topt.lumaveil.data.FilterSettings;
