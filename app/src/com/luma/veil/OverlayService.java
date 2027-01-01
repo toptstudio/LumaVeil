@@ -89,7 +89,11 @@ public final class OverlayService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
-            FilterSettings settings = FilterSettings.setEnabled(this, false);
+            FilterSettings settings = FilterSettings.load(this);
+            if (settings.enabled) {
+                settings = settings.withEnabled(false);
+                settings.save(this);
+            }
             removeFilterWindow();
             publishState(settings);
             stopSelf(startId);
@@ -278,7 +282,11 @@ public final class OverlayService extends Service {
 
     private void stopAfterFailure() {
         removeFilterWindow();
-        FilterSettings settings = FilterSettings.setEnabled(this, false);
+        FilterSettings settings = FilterSettings.load(this);
+        if (settings.enabled) {
+            settings = settings.withEnabled(false);
+            settings.save(this);
+        }
         publishState(settings);
         stopSelf();
     }
@@ -319,7 +327,8 @@ public final class OverlayService extends Service {
 
         FilterSettings settings = FilterSettings.load(this);
         if (settings.enabled) {
-            settings = FilterSettings.setEnabled(this, false);
+            settings = settings.withEnabled(false);
+            settings.save(this);
             publishState(settings);
         }
 
