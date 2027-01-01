@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_DIR="$PROJECT_DIR/.build"
+GEN_DIR="$BUILD_DIR/gen"
+OBJ_DIR="$BUILD_DIR/obj"
+DEX_DIR="$GEN_DIR/dex"
+BIN_DIR="$PROJECT_DIR/bin"
+R8_DIR="$PROJECT_DIR/.toolchain"
+R8_VERSION="${R8_VERSION:-8.1.56}"
+R8_JAR="${R8_JAR:-$R8_DIR/r8.jar}"
+ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-36}"
+ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-36.0.0}"
+APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
+APP_VERSION_CODE="${APP_VERSION_CODE:-1}"
+APK_NAME="${APK_NAME:-LumaVeil-Android}"
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+need() {
+    command -v "$1" >/dev/null 2>&1 || fail "Required command '$1' is missing."
+}
+
+for tool in java javac keytool curl zip unzip; do
+    need "$tool"
+done
+
+[[ -n "$SDK_ROOT" ]] || fail "Set ANDROID_SDK_ROOT or ANDROID_HOME to an installed Android SDK."
+ANDROID_JAR="${ANDROID_JAR:-$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar}"
+BUILD_TOOLS_DIR="$SDK_ROOT/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
+AAPT2="${AAPT2:-$BUILD_TOOLS_DIR/aapt2}"
+ZIPALIGN="${ZIPALIGN:-$BUILD_TOOLS_DIR/zipalign}"
+APKSIGNER="${APKSIGNER:-$BUILD_TOOLS_DIR/apksigner}"
+
+for file in "$ANDROID_JAR" "$AAPT2" "$ZIPALIGN" "$APKSIGNER" "$PROJECT_DIR/AndroidManifest.xml" "$PROJECT_DIR/proguard-rules.pro"; do
+    [[ -s "$file" ]] || fail "Required Android build input is missing: $file"
+done
+
+[[ -d "$PROJECT_DIR/src" && -d "$PROJECT_DIR/res" ]] || fail "src/ or res/ directory is missing."
+[[ "$APK_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid APK_NAME."
+
+if [[ ! -s "$PROJECT_DIR/debug.keystore" ]]; then
+    bash "$PROJECT_DIR/gen-debug-key.sh"
+fi
+
+if [[ ! -s "$R8_JAR" ]]; then
+    mkdir -p "$R8_DIR"
+    R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
+    printf 'Downloading R8 %s...\n' "$R8_VERSION"
+    curl --fail --location --silent --show-error --retry 3 "$R8_URL" -o "$R8_JAR.tmp"
+    [[ -s "$R8_JAR.tmp" ]] || fail "R8 download was empty."
+    mv "$R8_JAR.tmp" "$R8_JAR"
+fi
+
+java -cp "$R8_JAR" com.android.tools.r8.R8 --version >/dev/null
+
+rm -rf "$BUILD_DIR" "$BIN_DIR"
+mkdir -p "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$BIN_DIR" "$BUILD_DIR/reports"
+
+printf '[1/5] Compile Android resources\n'
+"$AAPT2" compile --dir "$PROJECT_DIR/res" -o "$GEN_DIR/compiled-res.zip"
+"$AAPT2" link -I "$ANDROID_JAR" \
+    --manifest "$PROJECT_DIR/AndroidManifest.xml" \
+    --java "$GEN_DIR" \
+    --min-sdk-version 26 \
+    --target-sdk-version "$ANDROID_API_LEVEL" \
+    --version-code "$APP_VERSION_CODE" \
+    --version-name "$APP_VERSION_NAME" \
+    -o "$BIN_DIR/resources.apk" \
+    "$GEN_DIR/compiled-res.zip"
+
+printf '[2/5] Compile Java sources\n'
+mapfile -d '' JAVA_SOURCES < <(find "$PROJECT_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
+[[ "${#JAVA_SOURCES[@]}" -gt 0 ]] || fail "No Java source files found."
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
+    -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
+
+printf '[3/5] Shrink and convert bytecode with R8\n'
+mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
+[[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
+java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
+    --release --lib "$ANDROID_JAR" --min-api 26 \
+    --pg-conf "$PROJECT_DIR/proguard-rules.pro" \
+    --output "$DEX_DIR" "${CLASS_FILES[@]}"
+
+mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
+[[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
+
+printf '[4/5] Package and align APK\n'
+UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"
+cp "$BIN_DIR/resources.apk" "$UNSIGNED_APK"
+for dex_file in "${DEX_FILES[@]}"; do
+    (cd "$DEX_DIR" && zip -9 -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
+done
+
+ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
+"$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
+
+printf '[5/5] Sign and verify APK\n'
+SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
+"$APKSIGNER" sign \
+    --ks "$PROJECT_DIR/debug.keystore" \
+    --ks-type JKS \
+    --ks-pass pass:android \
+    --key-pass pass:android \
+    --ks-key-alias androiddebugkey \
+    --out "$SIGNED_APK" \
+    "$ALIGNED_APK"
+"$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+"$AAPT2" dump badging "$SIGNED_APK" | grep -F "package: name='studio.topt.lumaveil'" >/dev/null
+unzip -t "$SIGNED_APK" >/dev/null
+unzip -Z1 "$SIGNED_APK" | grep -Eq '^classes[0-9]*[.]dex$' || fail "Signed APK contains no DEX file."
+
+printf '\nBUILD SUCCESS\nSigned APK: %s\n' "$SIGNED_APK"

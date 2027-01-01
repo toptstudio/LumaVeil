@@ -1,6 +1,5 @@
-.gradle/
-**/build/
-local.properties
-*.iml
-.idea/
-.DS_Store
+.build/
+bin/
+.toolchain/
+debug.keystore
+android.jar
