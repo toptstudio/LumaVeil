@@ -22,7 +22,7 @@ RENAMES={
 "startFilter":"b9","stopFilter":"ba","refreshRunningService":"bb",
 "startOverlayService":"bc","openOverlayPermissionSettings":"bd",
 "applyValidHexInput":"be","saveSelectedColor":"bf","tintSeekBar":"bg",
-"refreshStatus":"bh","isHexDigit":"bi","prepareWindow":"bj","apply":"bk"
+"refreshStatus":"bh","isHexDigit":"bi","prepareWindow":"bj","apply":"bk","BG":"c0","S":"c1","SR":"c2","B":"c3","PT":"c4","ST":"c5","A":"c6","AT":"c7","AB":"c8","card":"l0","label":"l1","actionButton":"l2","divider":"l3","rounded":"l4","space":"l5","spaceHorizontal":"l6","dp":"l7"
 },
 "FilterSettings.java":{
 "FILE":"a0","LIMIT":"a1","settingsFile":"a2","defaults":"a3","isHexDigit":"a4"
