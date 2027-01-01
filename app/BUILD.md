@@ -27,6 +27,7 @@ Generated build files are written to `.build/` and `bin/`. Local debug keystores
 - Android SDK Platform 37.0 (API level 37).
 - Android SDK Build Tools 37.0.0: `aapt2`, `zipalign`, and `apksigner`.
 - `curl`, `zip`, `unzip`, and Bash.
+- Optional local ultra compression: `advzip` from the `advancecomp` package. GitHub Actions installs it automatically; local builds fall back to ZIP level 9 if it is unavailable.
 
 Set your SDK location if needed, then run:
 
@@ -36,7 +37,7 @@ cd app
 bash build.sh
 ```
 
-The build compiles resources with AAPT2, optimizes the compiled resource table (compact entries, collapsed names, shortened paths and deduplicated values), compiles Java with `javac`, then uses R8 to shrink, optimize, repackage and obfuscate bytecode. It packages, aligns, signs and verifies the APK.
+The build compiles resources with AAPT2, then applies compact entries, sparse encoding, collapsed names, shortened paths and value deduplication. UI text and fixed theme colours are kept as Java constants where practical; only data required by Android's resource system remains in the resource table. R8 shrinks, optimizes and obfuscates the compiled bytecode. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. Source Java/XML remains readable: Java whitespace is discarded by compilation and XML is compiled by AAPT2, so stripping source whitespace does not reduce the APK.
 
 ## Persistent GitHub Actions signing
 
@@ -55,7 +56,7 @@ A keystore must be private, unique to LumaVeil, and backed up securely. Never us
 
 ## APK size
 
-The project has no AndroidX, Compose, JavaScript runtime, or other third-party runtime dependency. AAPT2 optimizes compiled Android resources, while R8 runs in release mode with code shrinking, optimization and obfuscation. The vector logo avoids a bundled bitmap. The previous APK was 25,077 bytes (about 24.5 KiB). A 20 KB result is a stretch goal; preserve required runtime code and resources rather than breaking the app to reach a number.
+The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The vector logo avoids a bundled bitmap. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
 
 ## Output
 

@@ -36,15 +36,15 @@ import studio.topt.lumaveil.overlay.OverlayService;
 public final class MainActivity extends Activity {
     private static final String DEFAULT_HEX_COLOR = "#000000";
 
-    private int BACKGROUND;
-    private int SURFACE;
-    private int SURFACE_RAISED;
-    private int BORDER;
-    private int PRIMARY_TEXT;
-    private int SECONDARY_TEXT;
-    private int ACCENT;
-    private int ACCENT_TEXT;
-    private int ACCENT_THUMB;
+    private static final int BACKGROUND = 0xFF0C1218;
+    private static final int SURFACE = 0xFF141D25;
+    private static final int SURFACE_RAISED = 0xFF1D2933;
+    private static final int BORDER = 0xFF2B3944;
+    private static final int PRIMARY_TEXT = 0xFFF0F3F2;
+    private static final int SECONDARY_TEXT = 0xFFA5B2B8;
+    private static final int ACCENT = 0xFFE8B978;
+    private static final int ACCENT_TEXT = 0xFF211B14;
+    private static final int ACCENT_THUMB = 0xFFF3D09D;
 
     private EditText hexInput;
     private View colorPreview;
@@ -55,18 +55,6 @@ public final class MainActivity extends Activity {
     private TextView filterActionButton;
     private LinearLayout permissionCard;
     private boolean suppressControlEvents;
-
-    private void loadPalette() {
-        BACKGROUND = getColor(R.color.lv_background);
-        SURFACE = getColor(R.color.lv_surface);
-        SURFACE_RAISED = getColor(R.color.lv_surface_raised);
-        BORDER = getColor(R.color.lv_border);
-        PRIMARY_TEXT = getColor(R.color.lv_primary_text);
-        SECONDARY_TEXT = getColor(R.color.lv_secondary_text);
-        ACCENT = getColor(R.color.lv_accent);
-        ACCENT_TEXT = getColor(R.color.lv_accent_text);
-        ACCENT_THUMB = getColor(R.color.lv_accent_thumb);
-    }
 
     private void applyDarkSystemBars(Window window) {
         int flags = window.getDecorView().getSystemUiVisibility();
@@ -80,7 +68,6 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        loadPalette();
         Window window = getWindow();
         window.setStatusBarColor(BACKGROUND);
         window.setNavigationBarColor(BACKGROUND);

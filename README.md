@@ -17,7 +17,7 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a small Java-only build pipeline rather than Gradle or third-party UI libraries. AAPT2 compacts and shortens compiled resource tables and paths; R8 shrinks, optimizes, repackages and obfuscates bytecode. The APK build reports the final file size. The previous testing APK was 25,077 bytes; 20 KB is an optimisation goal, not a guaranteed limit. Essential manifest, DEX, and resource data must remain intact.
+The Android project lives directly in [app/](app/). It uses a Java-only build pipeline without Gradle or third-party UI libraries. Most interface copy is already compiled from Java string literals; fixed theme colours are Java constants, avoiding named colour entries in the resource table. AAPT2 compacts and shortens compiled resources, R8 shrinks and minifies DEX, and Zopfli recompresses APK ZIP entries at maximum compatible DEFLATE settings. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java/XML source remains readable because source whitespace does not affect compiled APK size.
 
 See [app/BUILD.md](app/BUILD.md) for local build instructions.
 

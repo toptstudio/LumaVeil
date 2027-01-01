@@ -19,6 +19,7 @@ ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-37.0.0}"
 APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
 APP_VERSION_CODE="${APP_VERSION_CODE:-1}"
 APK_NAME="${APK_NAME:-LumaVeil-Android}"
+APK_COMPRESSION_ITERATIONS="${APK_COMPRESSION_ITERATIONS:-15}"
 KEYSTORE_PATH="${LUMAVEIL_KEYSTORE_PATH:-$PROJECT_DIR/debug.keystore}"
 KEYSTORE_TYPE="${LUMAVEIL_KEYSTORE_TYPE:-JKS}"
 KEYSTORE_PASSWORD="${LUMAVEIL_KEYSTORE_PASSWORD:-android}"
@@ -74,6 +75,7 @@ done
 
 [[ -d "$PROJECT_DIR/src" && -d "$PROJECT_DIR/res" ]] || fail "src/ or res/ directory is missing."
 [[ "$APK_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid APK_NAME."
+[[ "$APK_COMPRESSION_ITERATIONS" =~ ^[1-9][0-9]*$ ]] || fail "APK_COMPRESSION_ITERATIONS must be a positive integer."
 [[ "$APP_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || fail "APP_VERSION_CODE must be a positive integer."
 (( APP_VERSION_CODE <= 2100000000 )) || fail "APP_VERSION_CODE exceeds Android's allowed maximum."
 
@@ -120,6 +122,7 @@ printf '[2/6] Optimize compiled Android resources\n'
 OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
 "$AAPT2" optimize \
     --enable-compact-entries \
+    --enable-sparse-encoding \
     --collapse-resource-names \
     --shorten-resource-paths \
     --deduplicate-entry-values \
@@ -144,15 +147,36 @@ java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
 [[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
 
-printf '[5/6] Package and align APK\n'
+printf '[5/6] Package and ultra-compress APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"
 cp "$OPTIMIZED_RES_APK" "$UNSIGNED_APK"
+
+RESOURCE_TABLE_BACKUP="$BUILD_DIR/resources.arsc"
+unzip -p "$UNSIGNED_APK" resources.arsc > "$RESOURCE_TABLE_BACKUP"
+[[ -s "$RESOURCE_TABLE_BACKUP" ]] || fail "The compiled resource table is missing."
+
 for dex_file in "${DEX_FILES[@]}"; do
-    (cd "$DEX_DIR" && zip -9 -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
+    (cd "$DEX_DIR" && zip -9 -X -q "$UNSIGNED_APK" "$(basename -- "$dex_file")")
 done
+
+if command -v advzip >/dev/null 2>&1; then
+    printf 'Recompressing APK entries with Zopfli (level 4, %s iterations)\n' "$APK_COMPRESSION_ITERATIONS"
+    advzip -z -4 -i "$APK_COMPRESSION_ITERATIONS" "$UNSIGNED_APK"
+else
+    printf 'advzip is unavailable; using ZIP maximum DEFLATE compression.\n'
+fi
+
+(
+    cd "$BUILD_DIR"
+    zip -0 -X -q "$UNSIGNED_APK" "$(basename -- "$RESOURCE_TABLE_BACKUP")"
+)
+
+RESOURCE_TABLE_METHOD="$(unzip -lv "$UNSIGNED_APK" | awk '$NF == "resources.arsc" { print $2; found = 1 } END { if (!found) exit 1 }')"
+[[ "$RESOURCE_TABLE_METHOD" == "Stored" ]] || fail "resources.arsc must remain uncompressed."
 
 ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 "$ZIPALIGN" -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK" >/dev/null
+"$ZIPALIGN" -c -v 4 "$ALIGNED_APK" >/dev/null
 
 printf '[6/6] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"

@@ -14,7 +14,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_lumaveil"
-        android:label="@string/app_name"
+        android:label="LumaVeil"
         android:supportsRtl="true"
         android:theme="@style/Theme.LumaVeil">
 

@@ -54,6 +54,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Zopfli-based ultra ZIP compressor
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y advancecomp
+          advzip --version
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
