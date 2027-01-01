@@ -164,10 +164,10 @@ public final class OverlayService extends Service {
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             NotificationChannel channel = new NotificationChannel(
                 channelId,
-                "LumaVeil screen filter",
+                getString(R.string.notification_channel),
                 NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Shows when the LumaVeil screen filter is running.");
+            channel.setDescription(getString(R.string.notification_channel_description));
             manager.createNotificationChannel(channel);
             builder = new Notification.Builder(this, channelId);
         } else {
@@ -186,8 +186,8 @@ public final class OverlayService extends Service {
         PendingIntent stopService = PendingIntent.getService(this, 2, stopIntent, pendingFlags);
 
         builder.setSmallIcon(R.drawable.ic)
-            .setContentTitle("LumaVeil is running")
-            .setContentText("The screen filter is active and working in the background.")
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true);
@@ -195,7 +195,7 @@ public final class OverlayService extends Service {
         if (Build.VERSION.SDK_INT >= 21) {
             builder.setCategory(Notification.CATEGORY_SERVICE);
         }
-        builder.addAction(0, "Turn off filter", stopService);
+        builder.addAction(0, getString(R.string.action_turn_off), stopService);
 
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
