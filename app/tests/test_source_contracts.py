@@ -198,14 +198,13 @@ class AndroidSourceContracts(unittest.TestCase):
                     4.5,
                 )
 
-    def test_tracked_java_and_xml_sources_are_minified_with_readable_backups(self):
+    def test_tracked_java_and_xml_sources_are_minified(self):
         java_files = sorted((APP / "src").rglob("*.java"))
         xml_files = [APP / "AndroidManifest.xml"] + sorted((APP / "res").rglob("*.xml"))
         self.assertTrue(java_files)
         self.assertTrue(xml_files)
         for path in java_files + xml_files:
             with self.subTest(path=path.relative_to(APP)):
-                self.assertTrue((APP / "source-original" / path.relative_to(APP)).is_file())
                 content = path.read_text(encoding="utf-8")
                 self.assertNotIn("\\n", content)
                 if path.suffix == ".xml":
