@@ -61,3 +61,12 @@ The JSON document contains operational state only: `H`, `O`, `OP` and `R`. Stati
 ## Performance measurement
 
 The optional `perf/` Gradle project reuses the same Java, XML and manifest sources without adding benchmark libraries to the production build. It includes cold-start, memory and HEX-editing Macrobenchmarks plus a Baseline Profile generator. See [perf/README.md](perf/README.md). These measurements run on an Android 15/16 emulator or physical device; the production build remains the standalone R8 pipeline.
+
+
+## System-bar coverage and Android compatibility
+
+The screen tint window is laid out edge-to-edge. On Android 15 and 16, it extends behind transparent status/navigation-bar backgrounds and into display cutouts where the platform permits it; on API 28–29 it uses the short-edge cutout mode, and on API 19–27 it uses the full-screen layout flag.
+
+Android deliberately renders protected system UI above ordinary application overlay windows. LumaVeil can tint the pixels behind a transparent system-bar background, but it cannot cover or recolor the status icons, gesture pill, three-button navigation controls, keyboard, or other protected system windows. Opaque system bars used by another app or OEM may also hide the tint in those regions. The overlay is non-focusable and non-touchable so navigation gestures and buttons continue to work.
+
+The LumaVeil activity itself uses transparent edge-to-edge system bars where supported. The overlay cannot change another application's system-bar color or force that application's navigation bar to be transparent.
