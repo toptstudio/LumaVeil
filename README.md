@@ -13,7 +13,8 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - Dark-room recommendation with an optional `#000000` tint and gradual strength adjustment.
 - One-tap Quick Settings tile and lock-screen notification action to pause the filter before games.
 - Optional Volume Up/Down long-press safety shortcut, enabled explicitly through Android Accessibility settings and available while the screen is on, including at the lock screen.
-- Automatic overlay suppression while the device lock screen is showing.
+- Overlay recovery after system process reclamation and retry handling for temporary window failures without clearing the saved running state.
+- Automatic overlay suppression while the device is asleep or the lock screen is showing, followed by restoration when the device wakes and unlocks.
 
 ## Built-in filter limit
 
@@ -28,4 +29,4 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - **Quick Settings tile (`BIND_QUICK_SETTINGS_TILE`):** Android protects the tile service with this system binding permission. The user adds the LumaVeil tile from the Quick Settings edit screen; no separate permission prompt is required.
 - **Optional Accessibility service (`BIND_ACCESSIBILITY_SERVICE`):** Required only for the Volume Up/Down hold shortcut. Android requires the user to enable LumaVeil in Accessibility settings after reading the in-app disclosure; an app cannot grant this access through a normal runtime permission dialog. The service listens for volume-key events only and does not read screen content.
 
-Lock-screen notification display and actions remain subject to the phone's lock-screen notification settings and privacy controls.
+Lock-screen notification display and actions remain subject to the phone's lock-screen notification settings and privacy controls. Settings provides a channel-level shortcut to Android's locked-device notification controls and reports the app permission, channel state and channel lock-screen visibility. Android can still hide all notifications through device-wide privacy settings. A system force-stop is different from a normal process reclaim: Android does not automatically restart a force-stopped app.
