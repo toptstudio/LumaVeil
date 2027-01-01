@@ -28,6 +28,7 @@ concurrency:
 
 env:
   ANDROID_API_LEVEL: "37"
+  ANDROID_PLATFORM_VERSION: "37.0"
   ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
   APP_VERSION_NAME: "0.1.0"
   R8_VERSION: "9.5.32"
@@ -63,7 +64,7 @@ jobs:
           path: |
             app/toolchain/android.jar
             app/toolchain/r8.jar
-          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_API_LEVEL }}-r8-${{ env.R8_VERSION }}-v3
+          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_PLATFORM_VERSION }}-r8-${{ env.R8_VERSION }}-v4
 
       - name: Install only missing Android SDK components
         shell: bash
@@ -72,12 +73,12 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root was not set." >&2; exit 1; }
 
-          ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
+          ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_PLATFORM_VERSION/android.jar"
           BUILD_TOOLS_DIR="$SDK_ROOT/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
           MISSING=()
 
           if [[ ! -s "$ANDROID_JAR" ]]; then
-            MISSING+=("platforms;android-$ANDROID_API_LEVEL")
+            MISSING+=("platforms;android-$ANDROID_PLATFORM_VERSION")
           fi
           if [[ ! -x "$BUILD_TOOLS_DIR/aapt2" || ! -x "$BUILD_TOOLS_DIR/zipalign" || ! -x "$BUILD_TOOLS_DIR/apksigner" ]]; then
             MISSING+=("build-tools;$ANDROID_BUILD_TOOLS_VERSION")
@@ -107,7 +108,7 @@ jobs:
           mkdir -p app/toolchain
 
           # Refresh the project-local platform copy without moving the SDK's original.
-          SDK_ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
+          SDK_ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_PLATFORM_VERSION/android.jar"
           test -s "$SDK_ANDROID_JAR"
           install -m 0644 "$SDK_ANDROID_JAR" app/toolchain/android.jar
 

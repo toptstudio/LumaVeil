@@ -9,7 +9,7 @@ app/toolchain/android.jar
 app/toolchain/r8.jar
 ```
 
-- `android.jar` is copied from the installed Android SDK Platform 37 by the workflow and by `build.sh` when the SDK platform is available. The SDK's original file is left in place.
+- `android.jar` is copied from the installed Android SDK Platform 37.0.0 (API level 37) by the workflow and by `build.sh` when the SDK platform is available. The SDK's original file is left in place.
 - `r8.jar` is pinned to R8 9.5.32. The workflow restores it into this directory; `build.sh` downloads it from Google's Maven repository when it is missing.
 - Both JARs are ignored by Git. The workflow caches them in the project-local directory, but does not commit or upload the raw platform JARs as build artifacts.
 

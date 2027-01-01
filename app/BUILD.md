@@ -32,14 +32,14 @@ app/toolchain/android.jar
 app/toolchain/r8.jar
 ```
 
-The GitHub Actions workflow caches these exact paths. Every workflow run force-copies the installed API 37 `android.jar` into `app/toolchain/android.jar` (without moving or damaging the SDK's own copy). It restores pinned R8 9.5.32 into `app/toolchain/r8.jar` if the cached copy is missing. The jars are validated before the build starts.
+The GitHub Actions workflow caches these exact paths. Every workflow run force-copies the installed API 37.0 `android.jar` into `app/toolchain/android.jar` (without moving or damaging the SDK's own copy). It restores pinned R8 9.5.32 into `app/toolchain/r8.jar` if the cached copy is missing. The jars are validated before the build starts.
 
-When you run `build.sh` locally, it copies the API 37 platform JAR from your installed SDK into `app/toolchain/android.jar` and downloads R8 9.5.32 if needed. You do not need to manually place either JAR.
+When you run `build.sh` locally, it copies the API 37.0 platform JAR from your installed SDK into `app/toolchain/android.jar` and downloads R8 9.5.32 if needed. You do not need to manually place either JAR.
 
 ## Requirements
 
 - JDK 17 or newer: `java`, `javac`, `keytool`, and `jar`.
-- Android SDK Platform 37.
+- Android SDK Platform 37.0 (API level 37).
 - Android SDK Build Tools 37.0.0: `aapt2`, `zipalign`, and `apksigner`.
 - `curl`, `zip`, `unzip`, and Bash.
 
