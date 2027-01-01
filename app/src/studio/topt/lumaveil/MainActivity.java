@@ -1,7 +1,6 @@
 package studio.topt.lumaveil;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -26,7 +25,6 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Locale;
 
 import studio.topt.lumaveil.data.FilterSettings;
 import studio.topt.lumaveil.overlay.OverlayService;
@@ -210,22 +208,12 @@ public final class MainActivity extends Activity {
         colorPreview = new View(this);
         colorPreview.setContentDescription("Selected filter color preview");
         colorPreview.setBackground(rounded(Color.BLACK, dp(12), BORDER));
-        colorPreview.setClickable(true);
-        colorPreview.setFocusable(true);
-        colorPreview.setOnClickListener(view -> showColorPicker());
         colorRow.addView(colorPreview, new LinearLayout.LayoutParams(dp(42), dp(42)));
-
-        colorRow.addView(spaceHorizontal(7));
-        colorRow.addView(actionButton(
-            "Choose",
-            false,
-            this::showColorPicker
-        ), new LinearLayout.LayoutParams(dp(82), dp(48)));
 
         settingsCard.addView(colorRow);
         settingsCard.addView(space(5));
         settingsCard.addView(label(
-            "Black helps dim the display. A warmer HEX tint shifts away from blue; keep it subtle for clear text.",
+            "Enter a six-digit HEX color. The swatch previews the selected tint.",
             12,
             SECONDARY_TEXT
         ));
@@ -434,156 +422,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showColorPicker() {
-        FilterSettings settings = FilterSettings.load(this);
-        String fieldValue = FilterSettings.normalizeHex(hexInput.getText().toString());
-        String initialHex = fieldValue == null ? settings.hexColor : fieldValue;
-        Integer parsedInitial = FilterSettings.parseHex(initialHex);
-        int initialColor = parsedInitial == null ? Color.BLACK : parsedInitial;
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(22), dp(8), dp(22), dp(4));
-
-        View preview = new View(this);
-        preview.setBackground(rounded(initialColor, dp(16), BORDER));
-        content.addView(preview, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(64)
-        ));
-        content.addView(space(12));
-
-        TextView hexLabel = label("HEX color", 13, PRIMARY_TEXT, true);
-        content.addView(hexLabel);
-        content.addView(space(5));
-
-        EditText pickerHex = new EditText(this);
-        pickerHex.setSingleLine(true);
-        pickerHex.setInputType(
-            InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        );
-        pickerHex.setTextColor(PRIMARY_TEXT);
-        pickerHex.setTextSize(15f);
-        pickerHex.setPadding(dp(14), dp(10), dp(14), dp(10));
-        pickerHex.setBackground(rounded(SURFACE_RAISED, dp(12), BORDER));
-        pickerHex.setHint("#000000");
-        content.addView(pickerHex, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(48)
-        ));
-        content.addView(space(14));
-
-        float[] hsv = new float[3];
-        Color.colorToHSV(initialColor, hsv);
-        boolean[] syncing = new boolean[] { false };
-
-        SeekBar hue = addColorSlider(content, "Hue", 359);
-        SeekBar saturation = addColorSlider(content, "Saturation", 100);
-        SeekBar brightness = addColorSlider(content, "Brightness", 100);
-
-        Runnable updatePickerViews = () -> {
-            int color = Color.HSVToColor(hsv);
-            syncing[0] = true;
-            hue.setProgress(Math.min(359, Math.max(0, Math.round(hsv[0]))));
-            saturation.setProgress(Math.round(hsv[1] * 100f));
-            brightness.setProgress(Math.round(hsv[2] * 100f));
-            pickerHex.setText(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
-            preview.setBackground(rounded(color, dp(16), BORDER));
-            syncing[0] = false;
-        };
-
-        SeekBar.OnSeekBarChangeListener sliderListener = new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (syncing[0] || !fromUser) {
-                    return;
-                }
-                hsv[0] = hue.getProgress();
-                hsv[1] = saturation.getProgress() / 100f;
-                hsv[2] = brightness.getProgress() / 100f;
-                int color = Color.HSVToColor(hsv);
-                syncing[0] = true;
-                pickerHex.setText(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF));
-                preview.setBackground(rounded(color, dp(16), BORDER));
-                syncing[0] = false;
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        };
-        hue.setOnSeekBarChangeListener(sliderListener);
-        saturation.setOnSeekBarChangeListener(sliderListener);
-        brightness.setOnSeekBarChangeListener(sliderListener);
-
-        pickerHex.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence value, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence value, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable value) {
-                if (syncing[0]) {
-                    return;
-                }
-                Integer color = FilterSettings.parseHex(value.toString());
-                if (color == null) {
-                    return;
-                }
-                Color.colorToHSV(color, hsv);
-                updatePickerViews.run();
-            }
-        });
-
-        updatePickerViews.run();
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("Choose filter color")
-            .setView(content)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Use color", (dialogInterface, which) -> {
-                String normalized = FilterSettings.normalizeHex(pickerHex.getText().toString());
-                if (normalized == null) {
-                    Toast.makeText(this, "Enter a valid six-digit HEX color.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                suppressControlEvents = true;
-                hexInput.setText(normalized);
-                suppressControlEvents = false;
-                hexInput.setError(null);
-                saveSelectedColor(normalized);
-            })
-            .create();
-        dialog.show();
-    }
-
     private void tintSeekBar(SeekBar seekBar) {
         if (Build.VERSION.SDK_INT >= 21) {
             seekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
             seekBar.setThumbTintList(ColorStateList.valueOf(ACCENT_THUMB));
             seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(BORDER));
         }
-    }
-
-    private SeekBar addColorSlider(LinearLayout parent, String title, int max) {
-        parent.addView(label(title, 13, PRIMARY_TEXT, true));
-        SeekBar seekBar = new SeekBar(this);
-        seekBar.setMax(max);
-        tintSeekBar(seekBar);
-        seekBar.setContentDescription(title);
-        parent.addView(seekBar);
-        parent.addView(space(8));
-        return seekBar;
     }
 
     private void refreshStatus() {

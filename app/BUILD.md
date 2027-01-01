@@ -50,7 +50,7 @@ API 19 devices require APK v1 (JAR) signing. The build enables v1 alongside v2 a
 
 ## APK size
 
-The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The vector logo is selected on API 21+, with a small PNG fallback for API 19 and 20. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
+The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The compact vector logo is used on API 21+, with a matching shape-drawable fallback on API 19 and 20. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
 
 ## Output
 

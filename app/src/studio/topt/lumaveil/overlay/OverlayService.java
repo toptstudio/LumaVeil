@@ -108,7 +108,7 @@ public final class OverlayService extends Service {
         PendingIntent openApp = PendingIntent.getActivity(this,1,openIntent,pendingFlags);
         Intent stopIntent = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
         PendingIntent stopService = PendingIntent.getService(this,2,stopIntent,pendingFlags);
-        builder.setSmallIcon(R.drawable.ic_lumaveil).setContentTitle("LumaVeil is active")
+        builder.setSmallIcon(R.drawable.ic).setContentTitle("LumaVeil is active")
             .setContentText("Tap the floating L to adjust your screen filter.")
             .setContentIntent(openApp).setOngoing(true);
         if (Build.VERSION.SDK_INT >= 21) builder.setCategory(Notification.CATEGORY_SERVICE);
