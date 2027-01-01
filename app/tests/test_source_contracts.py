@@ -409,8 +409,10 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Build.MODEL", activity)
         self.assertNotIn("Build.SERIAL", activity)
         self.assertNotIn("Build.getSerial", activity)
-        self.assertIn("exact Model or Model number", strings["device_model_steps"])
-        self.assertIn("official product or support page", strings["device_model_steps"])
+        steps = " ".join(strings[key] for key in ("device_model_step_1", "device_model_step_2", "device_model_step_3"))
+        self.assertIn("exact Model or Model number", steps)
+        self.assertIn("official product or support page", steps)
+        self.assertNotIn("device_model_steps", strings)
         self.assertNotIn("device_model_terms", strings)
         self.assertIn("Never share your IMEI, serial number", strings["device_model_privacy_note"])
         self.assertIn("cannot read your panel type", strings["display_general_note"])
@@ -559,14 +561,29 @@ class AndroidSourceContracts(unittest.TestCase):
         guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
         guide_text = " ".join(node.attrib.get(android + "text", "") for node in guide.iter())
 
+        step_ids = ("@+id/device_model_step_1", "@+id/device_model_step_2", "@+id/device_model_step_3")
+        nodes = list(guide.iter())
+        for step_id in step_ids:
+            self.assertIn(step_id, {node.attrib.get(android + "id") for node in nodes})
+        step_nodes = [
+            next(node for node in nodes if node.attrib.get(android + "id") == step_id)
+            for step_id in step_ids
+        ]
         self.assertEqual(
-            strings["device_model_steps"].split("\n\n"),
+            [node.attrib.get(android + "text") for node in step_nodes],
+            ["@string/device_model_step_1", "@string/device_model_step_2", "@string/device_model_step_3"],
+        )
+        self.assertGreater(int(step_nodes[1].attrib.get(android + "layout_marginTop", "0").removesuffix("dp")), 0)
+        self.assertGreater(int(step_nodes[2].attrib.get(android + "layout_marginTop", "0").removesuffix("dp")), 0)
+        self.assertEqual(
+            [strings[key] for key in ("device_model_step_1", "device_model_step_2", "device_model_step_3")],
             [
                 "1. Open About phone and note the exact Model or Model number (menu wording varies).",
-                "2. Check that exact regional variant on the manufacturer\\'s official product or support page.",
+                "2. Check that exact regional variant on the manufacturer's official product or support page.",
                 "3. Under Display, confirm OLED/AMOLED, LCD/IPS/TFT, Mini-LED LCD or E-Ink/ePaper before selecting it here.",
             ],
         )
+        self.assertNotIn("LTPO is a backplane/refresh technology", strings["display_recommendation_oled"])
         self.assertNotIn("device_model_terms", strings)
         self.assertNotIn("@string/device_model_terms", guide_text)
         self.assertNotIn("NAME GUIDE", " ".join(strings.values()))
