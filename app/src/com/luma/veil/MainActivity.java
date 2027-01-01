@@ -442,6 +442,7 @@ public final class MainActivity extends Activity {
             window.setDecorFitsSystemWindows(false);
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
+            window.setNavigationBarContrastEnforced(false);
         }
 
         private static void apply(ScrollView scroll) {
