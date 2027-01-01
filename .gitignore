@@ -1,6 +1,5 @@
 app/.build/
 app/bin/
-app/.toolchain/
 app/debug.keystore
 app/android.jar
 app/.gradle/

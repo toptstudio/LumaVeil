@@ -12,11 +12,22 @@ app/
 ├── gen-debug-key.sh
 ├── proguard-rules.pro
 ├── res/
-└── src/
-    └── studio/topt/lumaveil/
+├── src/
+└── toolchain/
+    └── r8.jar (optional; downloaded automatically when absent)
 ```
 
-Generated build files are written to `.build/` and `bin/`. The debug keystore and downloaded R8 tool are local files ignored by Git.
+Generated build files are written to `.build/` and `bin/`. The debug keystore is a local development key and is ignored by Git.
+
+## R8 tool location
+
+The optional R8 JAR belongs at:
+
+```text
+app/toolchain/r8.jar
+```
+
+The build script uses that file when it exists. You do not have to upload it: otherwise, `build.sh` downloads the pinned R8 8.1.56 JAR from Google's Maven repository into that exact location. You can override the path with the `R8_JAR` environment variable.
 
 ## Requirements
 
@@ -33,7 +44,7 @@ export ANDROID_SDK_ROOT="$HOME/Android/Sdk"
 bash build.sh
 ```
 
-The build script downloads pinned R8 8.1.56 from Google's Maven repository if `.toolchain/r8.jar` is not already present. It compiles resources with AAPT2, compiles Java with `javac`, converts and shrinks bytecode with R8, packages and aligns the APK, signs it with the local debug key, and verifies the resulting package and signature.
+The build compiles resources with AAPT2, compiles Java with `javac`, converts and shrinks bytecode with R8, packages and aligns the APK, signs it with the local debug key, and verifies the resulting package, SDK levels, ZIP structure, and signature.
 
 The first build creates `debug.keystore` automatically. To create or validate it separately:
 
@@ -41,13 +52,19 @@ The first build creates `debug.keystore` automatically. To create or validate it
 bash gen-debug-key.sh
 ```
 
+## GitHub Actions
+
+The workflow at `.github/workflows/android-build.yml` builds on pushes and pull requests targeting `main`, and can also be started manually from the Actions tab. It installs Android SDK Platform 36 and Build Tools 36.0.0, runs shell checks and CodeQL Java security analysis, builds and verifies the APK, and uploads the APK as a workflow artifact.
+
+To retrieve a build, open the repository's **Actions** tab, open the successful **Android Build and Security Review** run, and download the `LumaVeil-Android-<commit>` artifact.
+
 ## Output
 
 ```text
 app/bin/LumaVeil-Android.apk
 ```
 
-The APK is signed with a local development key. Keep that key safe if you need later builds to install as updates over an existing installation. Do not use this key for production distribution.
+The APK is signed with a local development key. The key generated automatically in CI is temporary for that run, so an APK from a later run may require uninstalling the earlier build before installation. For repeatable update installs, configure a stable private signing keystore in GitHub Actions before distributing regular test builds. Never use the development key for production distribution.
 
 ## Current implementation limits
 

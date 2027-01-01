@@ -8,9 +8,9 @@ GEN_DIR="$BUILD_DIR/gen"
 OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$GEN_DIR/dex"
 BIN_DIR="$PROJECT_DIR/bin"
-R8_DIR="$PROJECT_DIR/.toolchain"
+TOOLCHAIN_DIR="$PROJECT_DIR/toolchain"
 R8_VERSION="${R8_VERSION:-8.1.56}"
-R8_JAR="${R8_JAR:-$R8_DIR/r8.jar}"
+R8_JAR="${R8_JAR:-$TOOLCHAIN_DIR/r8.jar}"
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-36}"
 ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-36.0.0}"
 APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
@@ -44,16 +44,18 @@ done
 
 [[ -d "$PROJECT_DIR/src" && -d "$PROJECT_DIR/res" ]] || fail "src/ or res/ directory is missing."
 [[ "$APK_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid APK_NAME."
+[[ "$APP_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || fail "APP_VERSION_CODE must be a positive integer."
+(( APP_VERSION_CODE <= 2100000000 )) || fail "APP_VERSION_CODE exceeds Android's allowed maximum."
 
 if [[ ! -s "$PROJECT_DIR/debug.keystore" ]]; then
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
 if [[ ! -s "$R8_JAR" ]]; then
-    mkdir -p "$R8_DIR"
+    mkdir -p "$TOOLCHAIN_DIR"
     R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
-    printf 'Downloading R8 %s...\n' "$R8_VERSION"
-    curl --fail --location --silent --show-error --retry 3 "$R8_URL" -o "$R8_JAR.tmp"
+    printf 'Downloading R8 %s to %s...\n' "$R8_VERSION" "$R8_JAR"
+    curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$R8_URL" -o "$R8_JAR.tmp"
     [[ -s "$R8_JAR.tmp" ]] || fail "R8 download was empty."
     mv "$R8_JAR.tmp" "$R8_JAR"
 fi
@@ -113,7 +115,11 @@ SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
     --out "$SIGNED_APK" \
     "$ALIGNED_APK"
 "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
-"$AAPT2" dump badging "$SIGNED_APK" | grep -F "package: name='studio.topt.lumaveil'" >/dev/null
+BADGING="$("$AAPT2" dump badging "$SIGNED_APK")"
+grep -Fq "package: name='studio.topt.lumaveil'" <<< "$BADGING" || fail "Unexpected APK application ID."
+grep -Fq "versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'" <<< "$BADGING" || fail "APK version metadata does not match the build inputs."
+grep -Eq "(minSdkVersion|sdkVersion):'26'" <<< "$BADGING" || fail "APK minimum SDK is not API 26."
+grep -Fq "targetSdkVersion:'$ANDROID_API_LEVEL'" <<< "$BADGING" || fail "APK target SDK does not match the build input."
 unzip -t "$SIGNED_APK" >/dev/null
 unzip -Z1 "$SIGNED_APK" | grep -Eq '^classes[0-9]*[.]dex$' || fail "Signed APK contains no DEX file."
 

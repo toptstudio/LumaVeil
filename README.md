@@ -2,7 +2,7 @@
 
 LumaVeil is an Android screen-comfort application with a floating screen filter, custom HEX tint, adjustable intensity, and automatic awareness of Android's system light/dark setting.
 
-The Android project lives directly in [app/](app/). This directory is the project root;
+The Android project lives directly in [app/](app/). This directory is the project root; there is no nested app module and no Gradle wrapper.
 
 ## Current implementation
 
@@ -17,7 +17,13 @@ The Android project lives directly in [app/](app/). This directory is the projec
 
 ## Build
 
-Read [app/BUILD.md](app/BUILD.md) for Android SDK requirements and build instructions. The project uses the Android SDK command-line build tools and JDK directly.
+See [app/BUILD.md](app/BUILD.md) for local Android SDK build instructions.
+
+GitHub Actions automatically builds and verifies the APK on pushes and pull requests targeting `main`. You can also start a build manually from the repository's **Actions** tab. Download the signed APK from the successful workflow run's Artifacts section.
+
+## R8
+
+The optional R8 JAR path is [app/toolchain/r8.jar](app/toolchain/README.md). The build script downloads pinned R8 8.1.56 automatically when the JAR is not present.
 
 ## Current limitations
 
