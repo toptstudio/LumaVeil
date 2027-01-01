@@ -1,6 +1,6 @@
 # LumaVeil
 
-LumaVeil is a native Android screen-comfort app for people who use their phone late at night or in very dim surroundings. It applies an adjustable colour tint over on-screen content, which can help make a display feel less harsh when the lowest Android brightness setting still feels too bright. It is useful as a visual adjustment on LCD/IPS phones too, but it does not control the physical backlight or change hardware flicker behaviour.
+LumaVeil is a tiny native Android screen-comfort app with a transparent display overlay, a custom HEX tint, adjustable filter strength, with a persistent foreground notification while the filter is running.
 
 ## Current implementation
 
@@ -17,18 +17,9 @@ LumaVeil stores its small settings document at `filesDir/luma-veil.json`. It doe
 
 The app contains no application Log calls or cache-inspection code. Android may still produce its own ART-managed verification/optimization artifacts.
 
-## Intended use and late-night comfort
+## Night-reading guidance
 
-LumaVeil is designed for people who read or use their phones in dim rooms and at night, especially when the display still feels uncomfortably bright after Android brightness has reached its minimum. It applies a user-selected colour tint to the rendered screen image. You can adjust the tint and strength to find a setting that looks comfortable while preserving readable text.
-
-This can be useful on IPS/LCD phones, but the distinction matters: an LCD uses a separate backlight. LumaVeil can darken the image seen through the LCD pixels, but it does not lower the backlight hardware setting, extend the phone's brightness range, or change PWM/backlight flicker. It is not a guaranteed battery saver or a hardware dimmer. Low-brightness flicker behaviour varies by exact device and cannot be inferred from the IPS label alone.
-
-A bright screen against a completely dark room can feel harsh. Where practical, use a small indirect light nearby, reduce glare, keep comfortable text size and contrast, and take regular breaks. Start with a low filter strength and use only as much as needed; if the image becomes difficult to read or causes discomfort, adjust the brightness, reduce the tint or turn the filter off.
-
-Screen use can contribute to temporary digital eye strain, dryness or headaches, especially during long sessions with reduced blinking. Normal blue light from phone screens has not been shown to cause retinal damage. LumaVeil is not a medical treatment, does not prevent eye disease, and cannot guarantee relief or better sleep. Stop using it if symptoms worsen and seek professional eye-care advice for persistent or severe symptoms.
-
-General guidance references: [American Academy of Ophthalmology — Digital devices and your eyes](https://www.aao.org/eye-health/diseases/digital-devices-your-eyes), [Computers, digital devices and eye strain](https://www.aao.org/eye-health/treatments/computer-usage), and [Should you use night mode to reduce blue light?](https://www.aao.org/eye-health/glasses-contacts/should-you-use-night-mode-to-reduce-blue-light). These are general comfort suggestions, not a medical assessment.
-
+A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX tint can reduce the blue component relative to a neutral white display. Keep the strength comfortable enough to preserve text contrast and legibility. This is a software pixel overlay, not a hardware brightness or display-white-point control. Its effect can vary by panel technology and device.
 ## Build and size
 
 The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Builds use an isolated `.build/work/` copy. The XML/resource optimizer minifies XML and prunes unreachable resources without rewriting Java source. Pinned R8 9.5.32 performs whole-program shrinking, optimization, obfuscation and DEX generation with narrow Android component keep rules; a DEX verifier checks headers and checksums. DEX entries use standard DEFLATE compression and Zopfli recompresses the APK package. Only resources referenced by the app remain in the resource table, including the XML screen layout, static text, colors, drawable shapes, app icon and notification strings; `resources.arsc` is kept uncompressed and aligned before signing. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
