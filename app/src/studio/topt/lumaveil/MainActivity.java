@@ -114,7 +114,7 @@ public final class MainActivity extends Activity {
         brandRow.setGravity(Gravity.CENTER_VERTICAL);
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_lumaveil);
+        logo.setImageResource(R.drawable.ic);
         logo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         logo.setContentDescription("LumaVeil logo");
         brandRow.addView(logo, new LinearLayout.LayoutParams(dp(52), dp(52)));
