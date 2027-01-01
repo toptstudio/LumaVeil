@@ -4,11 +4,11 @@ import android.content.Context;
 import android.graphics.Color;
 import android.util.AtomicFile;
 import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public final class FilterSettings {
@@ -35,14 +35,15 @@ public final class FilterSettings {
 
     public static FilterSettings load(Context context) {
         AtomicFile file = settingsFile(context);
-        try (FileInputStream in = file.openRead(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[256];
+        try (FileInputStream in = file.openRead()) {
+            byte[] data = new byte[LIMIT + 1];
+            int count = 0;
             int n;
-            while ((n = in.read(buffer)) != -1) {
-                if (out.size() + n > LIMIT) return defaults(context);
-                out.write(buffer, 0, n);
+            while ((n = in.read(data, count, data.length - count)) != -1) {
+                count += n;
+                if (count > LIMIT) return defaults(context);
             }
-            JSONObject json = new JSONObject(new String(out.toByteArray(), "UTF-8"));
+            JSONObject json = new JSONObject(new String(data, 0, count, StandardCharsets.UTF_8));
             Object hexValue = json.opt(H);
             String rawHex = hexValue instanceof String ? (String) hexValue : null;
             String normalized = normalizeHex(rawHex);
@@ -77,7 +78,7 @@ public final class FilterSettings {
             json.put(OP, overlayPermissionGranted ? 1 : 0);
             json.put(R, enabled ? 1 : 0);
             out = file.startWrite();
-            out.write(json.toString().getBytes("UTF-8"));
+            out.write(json.toString().getBytes(StandardCharsets.UTF_8));
             file.finishWrite(out);
             out = null;
         } catch (Exception ignored) {
@@ -90,7 +91,13 @@ public final class FilterSettings {
         }
     }
 
-    public static void setEnabled(Context context, boolean enabled) {
+    public FilterSettings withEnabled(boolean running) {
+        return new FilterSettings(
+            hexColor, opacityPercent, running, overlayPermissionGranted
+        );
+    }
+
+    public static FilterSettings setEnabled(Context context, boolean enabled) {
         FilterSettings current = load(context);
         boolean permission = OverlayCompat.hasPermission(context);
         FilterSettings next = new FilterSettings(
@@ -100,16 +107,21 @@ public final class FilterSettings {
             || current.overlayPermissionGranted != next.overlayPermissionGranted) {
             next.save(context);
         }
+        return next;
     }
 
-    public static void setOverlayPermission(Context context, boolean granted) {
+    public static FilterSettings setOverlayPermission(Context context, boolean granted) {
         FilterSettings current = load(context);
         boolean running = granted && current.enabled;
         if (current.overlayPermissionGranted == granted && current.enabled == running
-            && settingsFile(context).getBaseFile().isFile()) return;
-        new FilterSettings(
+            && settingsFile(context).getBaseFile().isFile()) {
+            return current;
+        }
+        FilterSettings next = new FilterSettings(
             current.hexColor, current.opacityPercent, running, granted
-        ).save(context);
+        );
+        next.save(context);
+        return next;
     }
 
     public static String normalizeHex(String value) {
