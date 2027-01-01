@@ -28,6 +28,7 @@ import android.widget.Toast;
 
 import studio.topt.lumaveil.data.FilterSettings;
 import studio.topt.lumaveil.overlay.OverlayService;
+import studio.topt.lumaveil.overlay.OverlayCompat;
 
 public final class MainActivity extends Activity {
     private static final String DEFAULT_HEX_COLOR = "#000000";
@@ -53,7 +54,7 @@ public final class MainActivity extends Activity {
     private boolean suppressControlEvents;
 
     private boolean hasOverlayPermission() {
-        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
+        return OverlayCompat.hasPermission(this);
     }
 
     private void applyDarkSystemBars(Window window) {
@@ -363,11 +364,7 @@ public final class MainActivity extends Activity {
 
     private void startOverlayService(String action) {
         Intent intent = new Intent(this, OverlayService.class).setAction(action);
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(intent);
-        } else {
-            startService(intent);
-        }
+        OverlayCompat.startService(this, intent);
     }
 
     private void openOverlayPermissionSettings() {
