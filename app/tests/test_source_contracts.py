@@ -549,12 +549,14 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(strings["toast_overlay_settings_unavailable"],
                          "Android could not open overlay access settings for LumaVeil.")
 
-    def test_runtime_logging_is_limited_to_overlay_recovery_diagnostics(self):
+    def test_runtime_logging_is_limited_to_service_start_and_overlay_recovery_diagnostics(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
             if path.name == "OverlayService.java":
                 self.assertIn("Log.e(TAG,", content)
                 self.assertIn("Log.w(TAG,", content)
+            elif path.name == "OverlayCompat.java":
+                self.assertIn("Log.e(\"LumaVeilStart\"", content)
             else:
                 self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
 
@@ -777,6 +779,28 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_USER_PRESENT", source)
         self.assertIn("refreshFromSystem()", source)
         self.assertIn("if(isScreenLocked())", source)
+
+    def test_home_settings_and_tile_never_clear_saved_on_after_transient_start_rejection(self):
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("publicstaticbooleanstartService(Contextcontext,Intentintent)", compat)
+        self.assertIn("returnfalse", compat)
+        self.assertIn("Savedrunningstateisunchanged.", compat)
+        main = read("src/com/luma/veil/MainActivity.java")
+        main_ensure = main.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshStatus", 1)[0]
+        main_start = main.split("privatevoidstartFilter", 1)[1].split("privatevoidstopFilter", 1)[0]
+        self.assertNotIn("withEnabled(false)", main_ensure)
+        self.assertNotIn("setEnabled(this,false)", main_start)
+        self.assertIn("statusStartPending", main)
+        settings = read("src/com/luma/veil/SettingsActivity.java")
+        settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
+        self.assertNotIn("withEnabled(false)", settings_ensure)
+        tile = read("src/com/luma/veil/PauseTileService.java")
+        self.assertNotIn("next.withEnabled(false).save(this)", tile)
+        self.assertIn("booleanstartAccepted=OverlayCompat.startService", tile)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertIn("Your ON setting is saved", strings["status_start_pending_detail"])
+        self.assertIn("reopen Home to retry", strings["toast_start_failed"])
 
     def test_notification_open_rechecks_and_restores_saved_running_service(self):
         activity = read("src/com/luma/veil/MainActivity.java")
