@@ -35,7 +35,7 @@ This is a shared public debug identity, not a private production key: anyone who
 
 ## Toolchain
 
-The workflow caches and force-stages API 37.0 `android.jar` and pinned D8 9.5.32 in [app/toolchain/](app/toolchain/README.md). Build Tools 37.0.0 and JDK 17+ are required. No Gradle wrapper or additional app library is needed.
+The workflow caches and force-stages API 37.0 `android.jar` and pinned R8 9.5.32 in [app/toolchain/](app/toolchain/README.md). Build Tools 37.0.0 and JDK 17+ are required. No Gradle wrapper or additional app library is needed.
 
 ## Testing release
 
@@ -50,9 +50,14 @@ The overlay applies one user-selected tint to the screen. It does not identify i
 
 The main screen is inflated from `app/res/layout/activity_main.xml`. Static text, colors and drawable shapes are maintained in Android resources, while Java binds the controls and handles their behavior. Runtime settings remain in the single JSON state file.
 
-The APK uses standard DEFLATE compression for DEX entries, then Zopfli recompresses the package. `resources.arsc` is restored uncompressed and ZIP alignment is verified before signing. ART may still create verification or compiled-code artifacts according to the Android version and compilation policy.
+The APK uses standard DEFLATE compression for DEX entries, then Zopfli recompresses the package. `resources.arsc` is restored uncompressed and ZIP alignment is verified before signing. Build-time minification occurs only under `app/.build/work`; checked-in Java/XML stays readable. The R8 mapping is saved under `app/.build/reports/` for retracing and Baseline Profile conversion.
 
 
 ## Resource and state separation
 
 The JSON document contains operational state only: `H`, `O`, `OP` and `R`. Static interface labels and visual resources are defined in Android XML; Java contains interaction and service logic only. The application has no Log calls or cache-diagnostics code.
+
+
+## Performance measurement
+
+The optional `perf/` Gradle project reuses the same Java, XML and manifest sources without adding benchmark libraries to the production build. It includes cold-start, memory and HEX-editing Macrobenchmarks plus a Baseline Profile generator. See [perf/README.md](perf/README.md). These measurements run on an Android 15/16 emulator or physical device; the production build remains the standalone R8 pipeline.
