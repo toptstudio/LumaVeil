@@ -23,7 +23,8 @@ RENAMES={
 "startOverlayService":"bc","openOverlayPermissionSettings":"bd",
 "applyValidHexInput":"be","saveSelectedColor":"bf","tintSeekBar":"bg",
 "refreshStatus":"bh","applyDarkSystemBars":"bi","isHexDigit":"a4",
-"prepareWindow":"bj","apply":"bk","Api30Insets":"bl"
+"prepareWindow":"bj","apply":"bk","Api30Insets":"bl","syncRunningState":"bm",
+"currentHexColor":"bn"
 },
 "FilterSettings.java":{
 "FILE":"a0","LIMIT":"a1","settingsFile":"a2","defaults":"a3","isHexDigit":"a4"
