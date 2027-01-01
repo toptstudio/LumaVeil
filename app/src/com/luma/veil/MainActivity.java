@@ -9,8 +9,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,34 +16,18 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.Spanned;
-import android.text.InputType;
 import android.text.TextWatcher;
-import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-
-
-
 public final class MainActivity extends Activity {
-
-    private static final int BG = 0xFF0C1218;
-    private static final int S = 0xFF141D25;
-    private static final int SR = 0xFF1D2933;
-    private static final int B = 0xFF2B3944;
-    private static final int PT = 0xFFF0F3F2;
-    private static final int ST = 0xFFA5B2B8;
-    private static final int A = 0xFFE8B978;
-    private static final int AT = 0xFF211B14;
-    private static final int AB = 0xFFF3D09D;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 1001;
 
     private EditText hexInput;
@@ -63,7 +45,6 @@ public final class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (OverlayService.ACTION_STATE_CHANGED.equals(intent.getAction())) {
-                
                 refreshUiFromSettings();
             }
         }
@@ -92,15 +73,16 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         Window window = getWindow();
         if (Build.VERSION.SDK_INT >= 21) {
-            window.setStatusBarColor(BG);
-            window.setNavigationBarColor(BG);
+            int systemBarColor = getResources().getColor(R.color.screen_background);
+            window.setStatusBarColor(systemBarColor);
+            window.setNavigationBarColor(systemBarColor);
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (Build.VERSION.SDK_INT >= 30) {
             Api30Insets.prepareWindow(window);
         }
         applyDarkSystemBars(window);
-        buildScreen();
+        bindViews();
         loadControls();
         refreshStatus();
     }
@@ -158,7 +140,6 @@ public final class MainActivity extends Activity {
             try {
                 startOverlayService(OverlayService.ACTION_REFRESH);
             } catch (RuntimeException error) {
-                
                 FilterSettings.setEnabled(this, false);
             }
         }
@@ -173,107 +154,28 @@ public final class MainActivity extends Activity {
         refreshStatus();
     }
 
-                private void buildScreen() {
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(22), dp(20), dp(28));
-        page.setBackgroundColor(BG);
+    private void bindViews() {
+        setContentView(R.layout.activity_main);
+        ScrollView scroll = findViewById(R.id.main_scroll);
+        hexInput = findViewById(R.id.hex_input);
+        opacitySeekBar = findViewById(R.id.opacity_seek_bar);
+        opacityValue = findViewById(R.id.opacity_value);
+        statusTitle = findViewById(R.id.status_title);
+        statusDetail = findViewById(R.id.status_detail);
+        filterActionButton = findViewById(R.id.filter_action_button);
+        permissionCard = findViewById(R.id.permission_card);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(true);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setBackgroundColor(BG);
-        scroll.addView(page);
-        setContentView(scroll);
+        findViewById(R.id.permission_action_button).setOnClickListener(
+            view -> openOverlayPermissionSettings()
+        );
+        filterActionButton.setOnClickListener(view -> toggleFilter());
 
         if (Build.VERSION.SDK_INT >= 30) {
             Api30Insets.apply(scroll);
         }
+        tintSeekBar(opacitySeekBar);
 
-        LinearLayout brandRow = new LinearLayout(this);
-        brandRow.setOrientation(LinearLayout.HORIZONTAL);
-        brandRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic);
-        logo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        logo.setContentDescription("LumaVeil logo");
-        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(52), dp(52)));
-        brandRow.addView(spaceHorizontal(12));
-
-        LinearLayout brandCopy = new LinearLayout(this);
-        brandCopy.setOrientation(LinearLayout.VERTICAL);
-        TextView eyebrow = label("NIGHT DISPLAY COMFORT", 10, A, true);
-        if (Build.VERSION.SDK_INT >= 21) {
-            eyebrow.setLetterSpacing(0.1f);
-        }
-        brandCopy.addView(eyebrow);
-        brandCopy.addView(space(3));
-        brandCopy.addView(label("LumaVeil", 27, PT, true));
-        brandCopy.addView(space(2));
-        brandCopy.addView(label(
-            "A calmer screen for late-night reading.",
-            13,
-            ST
-        ));
-        brandRow.addView(brandCopy, new LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            1f
-        ));
-        page.addView(brandRow);
-        page.addView(space(20));
-
-        LinearLayout statusCard = card();
-        statusTitle = label("Filter is off", 16, PT, true);
-        statusDetail = label(
-            "Choose a color and intensity, then turn the filter on.",
-            13,
-            ST
-        );
-        statusCard.addView(statusTitle);
-        statusCard.addView(space(5));
-        statusCard.addView(statusDetail);
-        page.addView(statusCard);
-        page.addView(space(12));
-
-        permissionCard = card();
-        permissionCard.addView(label("Display access needed", 15, PT, true));
-        permissionCard.addView(space(4));
-        permissionCard.addView(label(
-            "Allow LumaVeil to appear over other apps so the screen tint can work.",
-            13,
-            ST
-        ));
-        permissionCard.addView(space(11));
-        permissionCard.addView(actionButton(
-            "Allow display access",
-            true,
-            this::openOverlayPermissionSettings
-        ));
-        page.addView(permissionCard);
-        page.addView(space(12));
-
-        LinearLayout settingsCard = card();
-        settingsCard.addView(label("FILTER SETTINGS", 11, A, true));
-        settingsCard.addView(space(14));
-        settingsCard.addView(label("Color", 15, PT, true));
-        settingsCard.addView(space(7));
-
-        LinearLayout colorRow = new LinearLayout(this);
-        colorRow.setOrientation(LinearLayout.HORIZONTAL);
-        colorRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        hexInput = new EditText(this);
-        hexInput.setSingleLine(true);
-        hexInput.setInputType(
-            InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        );
         hexInput.setFilters(new InputFilter[] {
-            new InputFilter.LengthFilter(6),
             new InputFilter() {
                 @Override
                 public CharSequence filter(
@@ -283,7 +185,7 @@ public final class MainActivity extends Activity {
                     StringBuilder output = new StringBuilder(end - start);
                     for (int i = start; i < end; i++) {
                         char value = source.charAt(i);
-                        if (!isHexDigit(value)) {
+                        if (!FilterSettings.isHexDigit(value)) {
                             return "";
                         }
                         output.append(Character.toUpperCase(value));
@@ -292,86 +194,6 @@ public final class MainActivity extends Activity {
                 }
             }
         });
-        hexInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        hexInput.setHint("RRGGBB");
-        hexInput.setHintTextColor(Color.rgb(105, 115, 128));
-        hexInput.setTextColor(PT);
-        hexInput.setTextSize(15f);
-        hexInput.setPadding(dp(14), dp(11), dp(14), dp(11));
-        hexInput.setBackground(rounded(SR, dp(12), B));
-        hexInput.setContentDescription("Paste a six-digit HEX color code");
-        colorRow.addView(hexInput, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(48)
-        ));
-
-        settingsCard.addView(colorRow);
-        settingsCard.addView(space(5));
-        settingsCard.addView(label(
-            "Paste a six-digit HEX color code, for example FF8800.",
-            12,
-            ST
-        ));
-        settingsCard.addView(divider());
-        settingsCard.addView(space(13));
-
-        LinearLayout intensityHeader = new LinearLayout(this);
-        intensityHeader.setOrientation(LinearLayout.HORIZONTAL);
-        intensityHeader.setGravity(Gravity.CENTER_VERTICAL);
-        intensityHeader.addView(
-            label("Filter strength", 15, PT, true),
-            new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        );
-        opacityValue = label("38%", 14, A, true);
-        intensityHeader.addView(opacityValue);
-        settingsCard.addView(intensityHeader);
-        settingsCard.addView(space(3));
-        settingsCard.addView(label(
-            "Adjust how strongly the selected color is applied.",
-            12,
-            ST
-        ));
-
-        opacitySeekBar = new SeekBar(this);
-        opacitySeekBar.setMax(80);
-        tintSeekBar(opacitySeekBar);
-        opacitySeekBar.setContentDescription("Filter intensity");
-        opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                opacityValue.setText(progress + "%");
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                FilterSettings current = FilterSettings.load(MainActivity.this);
-                new FilterSettings(
-                    current.hexColor,
-                    seekBar.getProgress(),
-                    current.enabled,
-                    current.overlayPermissionGranted
-                ).save(MainActivity.this);
-                refreshRunningService();
-            }
-        });
-        settingsCard.addView(opacitySeekBar);
-        page.addView(settingsCard);
-        page.addView(space(14));
-
-        filterActionButton = actionButton(
-            "Turn on filter",
-            true,
-            this::toggleFilter
-        );
-        page.addView(filterActionButton, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(50)
-        ));
-        page.addView(space(14));
 
         hexInput.addTextChangedListener(new TextWatcher() {
             @Override
@@ -399,6 +221,29 @@ public final class MainActivity extends Activity {
                 }
             }
         });
+
+        opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                opacityValue.setText(getString(R.string.opacity_value, progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                FilterSettings current = FilterSettings.load(MainActivity.this);
+                new FilterSettings(
+                    current.hexColor,
+                    seekBar.getProgress(),
+                    current.enabled,
+                    current.overlayPermissionGranted
+                ).save(MainActivity.this);
+                refreshRunningService();
+            }
+        });
     }
 
     private void loadControls() {
@@ -406,7 +251,7 @@ public final class MainActivity extends Activity {
         suppressControlEvents = true;
         hexInput.setText(settings.hexColor);
         opacitySeekBar.setProgress(settings.opacityPercent);
-        opacityValue.setText(settings.opacityPercent + "%");
+        opacityValue.setText(getString(R.string.opacity_value, settings.opacityPercent));
         suppressControlEvents = false;
     }
 
@@ -421,11 +266,11 @@ public final class MainActivity extends Activity {
     private void applyFilter() {
         String normalized = FilterSettings.normalizeHex(hexInput.getText().toString());
         if (normalized == null) {
-            hexInput.setError("Enter exactly six HEX digits, such as FF8800");
+            hexInput.setError(getString(R.string.error_invalid_hex));
             return;
         }
         if (!hasOverlayPermission()) {
-            Toast.makeText(this, "Allow display access first.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.toast_allow_display, Toast.LENGTH_LONG).show();
             openOverlayPermissionSettings();
             return;
         }
@@ -433,11 +278,7 @@ public final class MainActivity extends Activity {
             && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             pendingFilterHex = normalized;
-            Toast.makeText(
-                this,
-                "Allow notifications to see when the filter is running.",
-                Toast.LENGTH_LONG
-            ).show();
+            Toast.makeText(this, R.string.toast_notifications_needed, Toast.LENGTH_LONG).show();
             requestPermissions(
                 new String[] { Manifest.permission.POST_NOTIFICATIONS },
                 NOTIFICATION_PERMISSION_REQUEST
@@ -457,12 +298,11 @@ public final class MainActivity extends Activity {
         try {
             startOverlayService(OverlayService.ACTION_APPLY);
             refreshUiFromSettings();
-            Toast.makeText(this, "LumaVeil is starting.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_starting, Toast.LENGTH_SHORT).show();
         } catch (RuntimeException error) {
-            
             FilterSettings.setEnabled(this, false);
             refreshUiFromSettings();
-            Toast.makeText(this, "LumaVeil could not start. Check overlay access.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.toast_start_failed, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -482,7 +322,7 @@ public final class MainActivity extends Activity {
         if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(
                 this,
-                "Notifications are disabled. Android may show the running service only in Task Manager.",
+                R.string.toast_notifications_disabled,
                 Toast.LENGTH_LONG
             ).show();
         }
@@ -493,7 +333,7 @@ public final class MainActivity extends Activity {
         FilterSettings.setEnabled(this, false);
         stopService(new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_STOP));
         refreshStatus();
-        Toast.makeText(this, "Filter turned off.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.toast_filter_off, Toast.LENGTH_SHORT).show();
     }
 
     private void refreshRunningService() {
@@ -545,9 +385,15 @@ public final class MainActivity extends Activity {
 
     private void tintSeekBar(SeekBar seekBar) {
         if (Build.VERSION.SDK_INT >= 21) {
-            seekBar.setProgressTintList(ColorStateList.valueOf(A));
-            seekBar.setThumbTintList(ColorStateList.valueOf(AB));
-            seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(B));
+            seekBar.setProgressTintList(
+                ColorStateList.valueOf(getResources().getColor(R.color.accent))
+            );
+            seekBar.setThumbTintList(
+                ColorStateList.valueOf(getResources().getColor(R.color.accent_border))
+            );
+            seekBar.setProgressBackgroundTintList(
+                ColorStateList.valueOf(getResources().getColor(R.color.border))
+            );
         }
     }
 
@@ -557,132 +403,51 @@ public final class MainActivity extends Activity {
         permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
 
         if (settings.enabled) {
-            filterActionButton.setText("Turn off filter");
-            filterActionButton.setTextColor(PT);
-            filterActionButton.setBackground(rounded(SR, dp(12), B));
-            filterActionButton.setContentDescription("Turn off filter");
+            filterActionButton.setText(R.string.action_turn_off);
+            filterActionButton.setTextColor(getResources().getColor(R.color.text_primary));
+            filterActionButton.setBackgroundResource(R.drawable.bg_button_secondary);
+            filterActionButton.setContentDescription(getString(R.string.action_turn_off));
         } else {
-            filterActionButton.setText("Turn on filter");
-            filterActionButton.setTextColor(AT);
-            filterActionButton.setBackground(rounded(A, dp(12), A));
-            filterActionButton.setContentDescription("Turn on filter");
+            filterActionButton.setText(R.string.action_turn_on);
+            filterActionButton.setTextColor(getResources().getColor(R.color.accent_text));
+            filterActionButton.setBackgroundResource(R.drawable.bg_button_primary);
+            filterActionButton.setContentDescription(getString(R.string.action_turn_on));
         }
 
         if (!hasPermission) {
-            statusTitle.setText("Filter is off");
-            statusDetail.setText("Display access is unavailable. Allow display access to start the filter again.");
+            statusTitle.setText(R.string.status_off_title);
+            statusDetail.setText(R.string.status_permission_missing);
         } else if (!settings.enabled) {
-            statusTitle.setText("Filter is off");
-            statusDetail.setText("Choose a color and intensity, then turn the filter on.");
+            statusTitle.setText(R.string.status_off_title);
+            statusDetail.setText(R.string.status_off_detail);
         } else {
-            statusTitle.setText("Filter is on");
-            statusDetail.setText("Your latest selected color is active across other apps.");
+            statusTitle.setText(R.string.status_on_title);
+            statusDetail.setText(R.string.status_on_detail);
         }
     }
 
-    private LinearLayout card() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(16), dp(16), dp(16));
-        panel.setBackground(rounded(S, dp(18), B));
-        return panel;
-    }
-
-    private TextView label(String value, int size, int color, boolean bold) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        text.setIncludeFontPadding(false);
-        if (bold) {
-            text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        }
-        text.setLineSpacing(dp(2), 1f);
-        return text;
-    }
-
-    private TextView label(String value, int size, int color) {
-        return label(value, size, color, false);
-    }
-
-    private TextView actionButton(String title, boolean primary, Runnable action) {
-        TextView button = new TextView(this);
-        button.setText(title);
-        button.setTextSize(13f);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        button.setGravity(Gravity.CENTER);
-        button.setMinHeight(dp(42));
-        button.setPadding(dp(9), dp(10), dp(9), dp(10));
-        button.setTextColor(primary ? AT : PT);
-        button.setBackground(rounded(
-            primary ? A : SR,
-            dp(12),
-            primary ? A : B
-        ));
-        button.setClickable(true);
-        button.setFocusable(true);
-        button.setContentDescription(title);
-        button.setOnClickListener(view -> action.run());
-        return button;
-    }
-
-    private View divider() {
-        View line = new View(this);
-        line.setLayoutParams(new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(1)
-        ));
-        line.setBackgroundColor(B);
-        return line;
-    }
-
-    private GradientDrawable rounded(int color, int radius, int borderColor) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setCornerRadius(radius);
-        drawable.setStroke(dp(1), borderColor);
-        return drawable;
-    }
-
-    private View space(int heightDp) {
-        View view = new View(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(heightDp)
-        ));
-        return view;
-    }
-
-    private View spaceHorizontal(int widthDp) {
-        View view = new View(this);
-        view.setLayoutParams(new LinearLayout.LayoutParams(dp(widthDp), 1));
-        return view;
-    }
-
-    private static boolean isHexDigit(char value) {
-        return (value >= 48 && value <= 57)
-            || (value >= 65 && value <= 70)
-            || (value >= 97 && value <= 102);
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
     private static final class Api30Insets {
         private static void prepareWindow(Window window) {
             window.setDecorFitsSystemWindows(false);
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
         }
+
         private static void apply(ScrollView scroll) {
             scroll.setOnApplyWindowInsetsListener((view, insets) -> {
-                android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-                android.graphics.Insets ime = insets.getInsets(android.view.WindowInsets.Type.ime());
-                view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+                android.graphics.Insets bars =
+                    insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                android.graphics.Insets ime =
+                    insets.getInsets(android.view.WindowInsets.Type.ime());
+                view.setPadding(
+                    bars.left,
+                    bars.top,
+                    bars.right,
+                    Math.max(bars.bottom, ime.bottom)
+                );
                 return insets;
             });
             scroll.requestApplyInsets();
         }
     }
-
 }
