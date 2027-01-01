@@ -230,13 +230,19 @@ public final class MainActivity extends Activity {
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
                 FilterSettings current = readCurrentSettings();
-                new FilterSettings(
+                int opacity = seekBar.getProgress();
+                if (current.opacityPercent == opacity) {
+                    refreshStatus(current);
+                    return;
+                }
+                FilterSettings next = new FilterSettings(
                     current.hexColor,
-                    seekBar.getProgress(),
+                    opacity,
                     current.enabled,
                     current.overlayPermissionGranted
-                ).save(MainActivity.this);
-                refreshRunningService();
+                );
+                next.save(MainActivity.this);
+                refreshRunningService(next);
             }
         });
     }
@@ -327,14 +333,23 @@ public final class MainActivity extends Activity {
     }
 
     private void stopFilter() {
-        FilterSettings.setEnabled(this, false);
-        stopService(new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_STOP));
-        refreshUiFromSettings();
+        FilterSettings settings = FilterSettings.setEnabled(this, false);
+        stopService(new Intent(this, OverlayService.class));
+        loadControls(settings);
+        refreshStatus(settings);
         Toast.makeText(this, R.string.toast_filter_off, Toast.LENGTH_SHORT).show();
     }
 
-    private void refreshRunningService() {
-        syncRunningState(false);
+    private void refreshRunningService(FilterSettings settings) {
+        if (settings.enabled) {
+            try {
+                startOverlayService(OverlayService.ACTION_REFRESH);
+            } catch (RuntimeException error) {
+                settings = settings.withEnabled(false);
+                settings.save(this);
+            }
+        }
+        refreshStatus(settings);
     }
 
     private void syncRunningState(boolean reloadControls) {
@@ -385,14 +400,15 @@ public final class MainActivity extends Activity {
         FilterSettings current = readCurrentSettings();
         boolean changed = !normalized.equals(current.hexColor);
         if (changed) {
-            new FilterSettings(
+            FilterSettings next = new FilterSettings(
                 normalized,
                 current.opacityPercent,
                 current.enabled,
                 current.overlayPermissionGranted
-            ).save(this);
+            );
+            next.save(this);
             if (current.enabled) {
-                refreshRunningService();
+                refreshRunningService(next);
             }
         }
     }
