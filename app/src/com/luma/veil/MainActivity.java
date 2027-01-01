@@ -164,25 +164,27 @@ public final class MainActivity extends Activity {
         }
         tintSeekBar(opacitySeekBar);
 
-        hexInput.setFilters(new InputFilter[] {
-            new InputFilter() {
-                @Override
-                public CharSequence filter(
-                    CharSequence source, int start, int end,
-                    Spanned dest, int dstart, int dend
-                ) {
-                    StringBuilder output = new StringBuilder(end - start);
-                    for (int i = start; i < end; i++) {
-                        char value = source.charAt(i);
-                        if (!FilterSettings.isHexDigit(value)) {
-                            return "";
-                        }
-                        output.append(Character.toUpperCase(value));
+        InputFilter[] existingFilters = hexInput.getFilters();
+        InputFilter[] colorFilters = new InputFilter[existingFilters.length + 1];
+        System.arraycopy(existingFilters, 0, colorFilters, 0, existingFilters.length);
+        colorFilters[existingFilters.length] = new InputFilter() {
+            @Override
+            public CharSequence filter(
+                CharSequence source, int start, int end,
+                Spanned dest, int dstart, int dend
+            ) {
+                StringBuilder output = new StringBuilder(end - start);
+                for (int i = start; i < end; i++) {
+                    char value = source.charAt(i);
+                    if (!FilterSettings.isHexDigit(value)) {
+                        return "";
                     }
-                    return output.toString();
+                    output.append(Character.toUpperCase(value));
                 }
+                return output.toString();
             }
-        });
+        };
+        hexInput.setFilters(colorFilters);
 
         hexInput.addTextChangedListener(new TextWatcher() {
             @Override
