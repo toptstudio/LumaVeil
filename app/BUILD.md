@@ -20,12 +20,12 @@ app/
 └── toolchain/
 ```
 
-Generated build files are written to `.build/` and `bin/`. Local debug keystores and downloaded toolchain JARs are ignored by Git.
+Generated build files are written to `.build/` and `bin/`. The shared debug keystore is stored at the repository root; downloaded toolchain JARs are ignored by Git.
 
 ## Requirements
 
 - JDK 17 or newer: `java`, `javac`, `keytool`, and `jar`.
-- Android SDK Platform 37.0 (API level 37).
+- Android SDK Platform 37.0 (API level 37) for compilation; the minimum supported Android version is API 19.
 - Android SDK Build Tools 37.0.0: `aapt2`, `zipalign`, and `apksigner`.
 - `curl`, `zip`, `unzip`, Bash, and Python 3.
 - Optional local ultra compression: `advzip` from the `advancecomp` package. GitHub Actions installs it automatically; local builds fall back to ZIP level 9 if it is unavailable.
@@ -40,24 +40,17 @@ bash build.sh
 
 Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; R8 then performs release shrinking, optimization, obfuscation and debug-log removal with narrow Android component keep rules. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation.
 
-## Persistent GitHub Actions signing
+## Stable testing signing
 
-Do not store a keystore in this public repository. To keep Android update compatibility, configure these **repository Actions secrets**:
+The repository-root `debug.keystore` is copied from the existing WebServer-Android debug keystore. Local builds and GitHub Actions use this same JKS file, alias `androiddebugkey`, and the standard Android debug-key password. The key is committed at the repository root so CI does not generate a new signing identity for each run.
 
-| Secret | Value |
-|---|---|
-| `LUMAVEIL_SIGNING_KEYSTORE_BASE64` | Base64-encoded private JKS keystore |
-| `LUMAVEIL_KEYSTORE_PASSWORD` | Keystore password |
-| `LUMAVEIL_KEY_ALIAS` | Alias inside the JKS |
-| `LUMAVEIL_KEY_PASSWORD` | Private-key password |
+This is a shared development/testing key because its source file is in a public repository. Anyone who downloads it can sign an APK with the same identity. It is not a private production signing key. Moving from the old temporary CI key to this key requires one uninstall/reinstall; after that transition, builds using this exact file can install as updates.
 
-The workflow restores and validates the keystore before signing. If the key is not configured, CI still creates a test artifact with a temporary debug key, but it skips updating the public testing release so that an unrepeatable signature is not distributed.
-
-A keystore must be private, unique to LumaVeil, and backed up securely. Never use a key found in a public repository. The first installation after moving away from an old temporary key requires uninstalling that old app; subsequent builds with the same key install as updates.
+API 19 devices require APK v1 (JAR) signing. The build enables v1 alongside v2 and v3 so older Android releases can verify the package while newer devices retain their stronger signature schemes.
 
 ## APK size
 
-The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The vector logo avoids a bundled bitmap. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
+The project has no AndroidX, Compose, JavaScript runtime, or third-party app runtime dependency. AAPT2 and R8 optimize resources and DEX, while Zopfli reduces ZIP entry sizes without using a nonstandard compression method. The vector logo is selected on API 21+, with a small PNG fallback for API 19 and 20. Keep required runtime code, the manifest, and Android-required uncompressed resource-table alignment intact; an APK that is smaller but cannot install is not a valid optimization.
 
 ## Output
 

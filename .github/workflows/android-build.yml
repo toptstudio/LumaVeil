@@ -28,6 +28,7 @@ concurrency:
 
 env:
   ANDROID_API_LEVEL: "37"
+  ANDROID_MIN_API_LEVEL: "19"
   ANDROID_PLATFORM_VERSION: "37.0"
   ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
   APP_VERSION_NAME: "0.1.0"
@@ -180,43 +181,24 @@ jobs:
           echo "Java source files: $JAVA_COUNT"
           echo "Resource files: $RESOURCE_COUNT"
 
-      - name: Restore persistent LumaVeil signing key
+      - name: Validate repository-root debug keystore
         id: restore_signing
-        env:
-          LUMAVEIL_SIGNING_KEYSTORE_BASE64: ${{ secrets.LUMAVEIL_SIGNING_KEYSTORE_BASE64 }}
-          LUMAVEIL_KEYSTORE_PASSWORD: ${{ secrets.LUMAVEIL_KEYSTORE_PASSWORD }}
-          LUMAVEIL_KEY_ALIAS: ${{ secrets.LUMAVEIL_KEY_ALIAS }}
-          LUMAVEIL_KEY_PASSWORD: ${{ secrets.LUMAVEIL_KEY_PASSWORD }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          if [[ -z "$LUMAVEIL_SIGNING_KEYSTORE_BASE64" ]]; then
-            echo "::warning::Persistent signing is not configured. This run will build an artifact with a temporary debug key, but it will not update the public testing release."
-            bash app/gen-debug-key.sh
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          for name in LUMAVEIL_KEYSTORE_PASSWORD LUMAVEIL_KEY_ALIAS LUMAVEIL_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
-              echo "Missing required Actions secret: $name" >&2
-              exit 1
-            fi
-          done
-
-          printf '%s' "$LUMAVEIL_SIGNING_KEYSTORE_BASE64" | base64 --decode > app/debug.keystore
-          chmod 600 app/debug.keystore
-          keytool -list -keystore app/debug.keystore -storetype JKS -storepass "$LUMAVEIL_KEYSTORE_PASSWORD" -alias "$LUMAVEIL_KEY_ALIAS" >/dev/null
-
+          KEYSTORE="$GITHUB_WORKSPACE/debug.keystore"
+          test -s "$KEYSTORE"
+          keytool -list -storetype JKS -keystore "$KEYSTORE" \
+            -storepass android -alias androiddebugkey >/dev/null
           {
-            echo "LUMAVEIL_KEYSTORE_PATH=$GITHUB_WORKSPACE/app/debug.keystore"
+            echo "LUMAVEIL_KEYSTORE_PATH=$KEYSTORE"
             echo "LUMAVEIL_KEYSTORE_TYPE=JKS"
-            echo "LUMAVEIL_KEYSTORE_PASSWORD=$LUMAVEIL_KEYSTORE_PASSWORD"
-            echo "LUMAVEIL_KEY_ALIAS=$LUMAVEIL_KEY_ALIAS"
-            echo "LUMAVEIL_KEY_PASSWORD=$LUMAVEIL_KEY_PASSWORD"
+            echo "LUMAVEIL_KEYSTORE_PASSWORD=android"
+            echo "LUMAVEIL_KEY_ALIAS=androiddebugkey"
+            echo "LUMAVEIL_KEY_PASSWORD=android"
           } >> "$GITHUB_ENV"
           echo "configured=true" >> "$GITHUB_OUTPUT"
-          echo "Persistent LumaVeil signing key restored and validated."
+          echo "Repository-root WebServer debug keystore validated for repeatable signing."
 
       - name: Set monotonic testing build version code
         shell: bash
@@ -252,7 +234,7 @@ jobs:
           grep -Fq "package: name='studio.topt.lumaveil'" <<< "$BADGING"
           grep -Fq "versionName='$APP_VERSION_NAME'" <<< "$BADGING"
           grep -Fq "versionCode='$APP_VERSION_CODE'" <<< "$BADGING"
-          grep -Eq "(minSdkVersion|sdkVersion):'26'" <<< "$BADGING"
+          grep -Eq "(minSdkVersion|sdkVersion):'19'" <<< "$BADGING"
           grep -Fq "targetSdkVersion:'$ANDROID_API_LEVEL'" <<< "$BADGING"
           unzip -Z1 "$APK" | grep -Eq '^classes[0-9]*[.]dex$'
           unzip -t "$APK" >/dev/null

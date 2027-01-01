@@ -17,21 +17,15 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. R8 performs release code shrinking, optimization, obfuscation and debug-log removal; AAPT2 compacts the live resource set; Zopfli recompresses APK entries. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java compilation omits local-variable debug metadata.
+The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. R8 performs release code shrinking, optimization, obfuscation and debug-log removal; AAPT2 compacts the live resource set; Zopfli recompresses APK entries. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
 
 See [app/BUILD.md](app/BUILD.md) for local build instructions. Python 3 is required by the source/resource minifier.
 
 ## GitHub Actions and signing
 
-GitHub Actions builds and verifies the APK on pushes and pull requests targeting `main`. Builds without a persistent signing key remain downloadable as workflow artifacts, but they do not update the public testing release.
+GitHub Actions uses the repository-root `debug.keystore` copied from the existing WebServer-Android project. The workflow validates this JKS and signs each build with the same alias and credentials, so subsequent APKs can be installed as in-place updates.
 
-For repeatable installs and updates, configure the repository Actions secrets:
-- `LUMAVEIL_SIGNING_KEYSTORE_BASE64`
-- `LUMAVEIL_KEYSTORE_PASSWORD`
-- `LUMAVEIL_KEY_ALIAS`
-- `LUMAVEIL_KEY_PASSWORD`
-
-Keep the keystore private and never commit it to the repository. Do not use a keystore that is already publicly exposed. A change of signing key requires uninstalling the previously installed build once; subsequent builds using the same key can update in place.
+This is a shared public debug identity, not a private production key: anyone who downloads the keystore can sign APKs with the same identity. The first install after changing from a differently signed temporary build requires one uninstall/reinstall; later builds signed with the same file update normally.
 
 ## Toolchain
 

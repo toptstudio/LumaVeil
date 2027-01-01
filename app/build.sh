@@ -14,13 +14,14 @@ TOOLCHAIN_DIR="$PROJECT_DIR/toolchain"
 R8_VERSION="${R8_VERSION:-9.5.32}"
 R8_JAR="${R8_JAR:-$TOOLCHAIN_DIR/r8.jar}"
 ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-37}"
+ANDROID_MIN_API_LEVEL="${ANDROID_MIN_API_LEVEL:-19}"
 ANDROID_PLATFORM_VERSION="${ANDROID_PLATFORM_VERSION:-37.0}"
 ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-37.0.0}"
 APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
 APP_VERSION_CODE="${APP_VERSION_CODE:-1}"
 APK_NAME="${APK_NAME:-LumaVeil-Android}"
 APK_COMPRESSION_ITERATIONS="${APK_COMPRESSION_ITERATIONS:-15}"
-KEYSTORE_PATH="${LUMAVEIL_KEYSTORE_PATH:-$PROJECT_DIR/debug.keystore}"
+KEYSTORE_PATH="${LUMAVEIL_KEYSTORE_PATH:-$PROJECT_DIR/../debug.keystore}"
 KEYSTORE_TYPE="${LUMAVEIL_KEYSTORE_TYPE:-JKS}"
 KEYSTORE_PASSWORD="${LUMAVEIL_KEYSTORE_PASSWORD:-android}"
 KEY_ALIAS="${LUMAVEIL_KEY_ALIAS:-androiddebugkey}"
@@ -80,7 +81,7 @@ done
 (( APP_VERSION_CODE <= 2100000000 )) || fail "APP_VERSION_CODE exceeds Android's allowed maximum."
 
 if [[ ! -s "$KEYSTORE_PATH" ]]; then
-    [[ "$KEYSTORE_PATH" == "$PROJECT_DIR/debug.keystore" ]] || fail "Configured LumaVeil signing keystore is missing: $KEYSTORE_PATH"
+    [[ "$KEYSTORE_PATH" == "$PROJECT_DIR/../debug.keystore" ]] || fail "Configured LumaVeil signing keystore is missing: $KEYSTORE_PATH"
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
@@ -113,7 +114,7 @@ printf '[1/6] Compile Android resources\n'
 "$AAPT2" link -I "$ANDROID_JAR" \
     --manifest "$PROJECT_DIR/AndroidManifest.xml" \
     --java "$GEN_DIR" \
-    --min-sdk-version 26 \
+    --min-sdk-version "$ANDROID_MIN_API_LEVEL" \
     --target-sdk-version "$ANDROID_API_LEVEL" \
     --version-code "$APP_VERSION_CODE" \
     --version-name "$APP_VERSION_NAME" \
@@ -142,7 +143,7 @@ printf '[4/6] Shrink and convert bytecode with R8\n'
 mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
 [[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
 java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
-    --release --lib "$ANDROID_JAR" --min-api 26 \
+    --release --lib "$ANDROID_JAR" --min-api "$ANDROID_MIN_API_LEVEL" \
     --pg-conf "$PROJECT_DIR/proguard-rules.pro" \
     --output "$DEX_DIR" "${CLASS_FILES[@]}"
 
@@ -183,7 +184,7 @@ ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 printf '[6/6] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
-    --v1-signing-enabled false \
+    --v1-signing-enabled true \
     --v2-signing-enabled true \
     --v3-signing-enabled true \
     --v4-signing-enabled false \
@@ -195,12 +196,13 @@ SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
     --out "$SIGNED_APK" \
     "$ALIGNED_APK"
 SIGNATURE_REPORT="$("$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK")"
+grep -Fq "Verified using v1 scheme (JAR signing): true" <<< "$SIGNATURE_REPORT" || fail "APK Signature Scheme v1 verification failed."
 grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$SIGNATURE_REPORT" || fail "APK Signature Scheme v2 verification failed."
 grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$SIGNATURE_REPORT" || fail "APK Signature Scheme v3 verification failed."
 BADGING="$("$AAPT2" dump badging "$SIGNED_APK")"
 grep -Fq "package: name='studio.topt.lumaveil'" <<< "$BADGING" || fail "Unexpected APK application ID."
 grep -Fq "versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'" <<< "$BADGING" || fail "APK version metadata does not match the build inputs."
-grep -Eq "(minSdkVersion|sdkVersion):'26'" <<< "$BADGING" || fail "APK minimum SDK is not API 26."
+grep -Eq "(minSdkVersion|sdkVersion):'$ANDROID_MIN_API_LEVEL'" <<< "$BADGING" || fail "APK minimum SDK is not API $ANDROID_MIN_API_LEVEL."
 grep -Fq "targetSdkVersion:'$ANDROID_API_LEVEL'" <<< "$BADGING" || fail "APK target SDK does not match the build input."
 unzip -t "$SIGNED_APK" >/dev/null
 unzip -Z1 "$SIGNED_APK" | grep -Eq '^classes[0-9]*[.]dex$' || fail "Signed APK contains no DEX file."

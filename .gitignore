@@ -1,6 +1,5 @@
 app/.build/
 app/bin/
-app/debug.keystore
 app/android.jar
 app/toolchain/android.jar
 app/toolchain/r8.jar
