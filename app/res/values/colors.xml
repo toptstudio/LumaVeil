@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lv_background">#F6F4EF</color>
+    <color name="lv_surface">#FFFFFF</color>
+    <color name="lv_surface_raised">#EEECE5</color>
+    <color name="lv_border">#DDDCD3</color>
+    <color name="lv_primary_text">#202A31</color>
+    <color name="lv_secondary_text">#68757C</color>
+    <color name="lv_accent">#98612F</color>
+    <color name="lv_accent_text">#FFFFFF</color>
+    <color name="lv_accent_thumb">#B9783F</color>
+    <color name="lv_note_text">#788187</color>
+</resources>

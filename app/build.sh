@@ -19,6 +19,11 @@ ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-37.0.0}"
 APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
 APP_VERSION_CODE="${APP_VERSION_CODE:-1}"
 APK_NAME="${APK_NAME:-LumaVeil-Android}"
+KEYSTORE_PATH="${LUMAVEIL_KEYSTORE_PATH:-$PROJECT_DIR/debug.keystore}"
+KEYSTORE_TYPE="${LUMAVEIL_KEYSTORE_TYPE:-JKS}"
+KEYSTORE_PASSWORD="${LUMAVEIL_KEYSTORE_PASSWORD:-android}"
+KEY_ALIAS="${LUMAVEIL_KEY_ALIAS:-androiddebugkey}"
+KEY_PASSWORD="${LUMAVEIL_KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 
 fail() {
@@ -72,7 +77,8 @@ done
 [[ "$APP_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || fail "APP_VERSION_CODE must be a positive integer."
 (( APP_VERSION_CODE <= 2100000000 )) || fail "APP_VERSION_CODE exceeds Android's allowed maximum."
 
-if [[ ! -s "$PROJECT_DIR/debug.keystore" ]]; then
+if [[ ! -s "$KEYSTORE_PATH" ]]; then
+    [[ "$KEYSTORE_PATH" == "$PROJECT_DIR/debug.keystore" ]] || fail "Configured LumaVeil signing keystore is missing: $KEYSTORE_PATH"
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
@@ -140,11 +146,11 @@ ALIGNED_APK="$BIN_DIR/$APK_NAME-aligned.apk"
 printf '[5/5] Sign and verify APK\n'
 SIGNED_APK="$BIN_DIR/$APK_NAME.apk"
 "$APKSIGNER" sign \
-    --ks "$PROJECT_DIR/debug.keystore" \
-    --ks-type JKS \
-    --ks-pass pass:android \
-    --key-pass pass:android \
-    --ks-key-alias androiddebugkey \
+    --ks "$KEYSTORE_PATH" \
+    --ks-type "$KEYSTORE_TYPE" \
+    --ks-pass "pass:$KEYSTORE_PASSWORD" \
+    --key-pass "pass:$KEY_PASSWORD" \
+    --ks-key-alias "$KEY_ALIAS" \
     --out "$SIGNED_APK" \
     "$ALIGNED_APK"
 "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"

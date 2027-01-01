@@ -2,7 +2,7 @@
 # R8 release mode performs shrinking, optimization, and obfuscation.
 -allowaccessmodification
 
--keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
 -keep,allowoptimization class studio.topt.lumaveil.MainActivity {
     public <init>();

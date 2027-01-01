@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +22,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -34,13 +36,17 @@ import studio.topt.lumaveil.overlay.OverlayService;
 
 public final class MainActivity extends Activity {
     private static final String DEFAULT_HEX_COLOR = "#000000";
-    private static final int BACKGROUND = Color.rgb(4, 6, 9);
-    private static final int SURFACE = Color.rgb(15, 18, 23);
-    private static final int SURFACE_RAISED = Color.rgb(23, 28, 35);
-    private static final int BORDER = Color.rgb(34, 40, 49);
-    private static final int PRIMARY_TEXT = Color.rgb(245, 246, 248);
-    private static final int SECONDARY_TEXT = Color.rgb(162, 171, 184);
-    private static final int ACCENT = Color.rgb(235, 174, 104);
+
+    private int BACKGROUND;
+    private int SURFACE;
+    private int SURFACE_RAISED;
+    private int BORDER;
+    private int PRIMARY_TEXT;
+    private int SECONDARY_TEXT;
+    private int ACCENT;
+    private int ACCENT_TEXT;
+    private int ACCENT_THUMB;
+    private int NOTE_TEXT;
 
     private EditText hexInput;
     private View colorPreview;
@@ -52,9 +58,39 @@ public final class MainActivity extends Activity {
     private LinearLayout permissionCard;
     private boolean suppressControlEvents;
 
+    private void loadPalette() {
+        BACKGROUND = getColor(R.color.lv_background);
+        SURFACE = getColor(R.color.lv_surface);
+        SURFACE_RAISED = getColor(R.color.lv_surface_raised);
+        BORDER = getColor(R.color.lv_border);
+        PRIMARY_TEXT = getColor(R.color.lv_primary_text);
+        SECONDARY_TEXT = getColor(R.color.lv_secondary_text);
+        ACCENT = getColor(R.color.lv_accent);
+        ACCENT_TEXT = getColor(R.color.lv_accent_text);
+        ACCENT_THUMB = getColor(R.color.lv_accent_thumb);
+        NOTE_TEXT = getColor(R.color.lv_note_text);
+    }
+
+    private void applySystemBarAppearance(Window window) {
+        boolean lightAppearance = (getResources().getConfiguration().uiMode
+            & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+        int flags = window.getDecorView().getSystemUiVisibility();
+        int lightBarFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) {
+            lightBarFlags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        if (lightAppearance) {
+            flags |= lightBarFlags;
+        } else {
+            flags &= ~lightBarFlags;
+        }
+        window.getDecorView().setSystemUiVisibility(flags);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        loadPalette();
         Window window = getWindow();
         window.setStatusBarColor(BACKGROUND);
         window.setNavigationBarColor(BACKGROUND);
@@ -68,6 +104,7 @@ public final class MainActivity extends Activity {
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
         }
+        applySystemBarAppearance(window);
         buildScreen();
         loadControls();
         refreshStatus();
@@ -110,13 +147,36 @@ public final class MainActivity extends Activity {
             scroll.requestApplyInsets();
         }
 
-        TextView eyebrow = label("DARK DISPLAY COMFORT", 11, ACCENT, true);
-        eyebrow.setLetterSpacing(0.12f);
-        page.addView(eyebrow);
-        page.addView(space(6));
-        page.addView(label("LumaVeil", 30, PRIMARY_TEXT, true));
-        page.addView(space(3));
-        page.addView(label("A softer screen for quieter evenings.", 14, SECONDARY_TEXT));
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_lumaveil);
+        logo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        logo.setContentDescription("LumaVeil logo");
+        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        brandRow.addView(spaceHorizontal(12));
+
+        LinearLayout brandCopy = new LinearLayout(this);
+        brandCopy.setOrientation(LinearLayout.VERTICAL);
+        TextView eyebrow = label("NIGHT DISPLAY COMFORT", 10, ACCENT, true);
+        eyebrow.setLetterSpacing(0.1f);
+        brandCopy.addView(eyebrow);
+        brandCopy.addView(space(3));
+        brandCopy.addView(label("LumaVeil", 27, PRIMARY_TEXT, true));
+        brandCopy.addView(space(2));
+        brandCopy.addView(label(
+            "A calmer screen for late-night reading.",
+            13,
+            SECONDARY_TEXT
+        ));
+        brandRow.addView(brandCopy, new LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            1f
+        ));
+        page.addView(brandRow);
         page.addView(space(20));
 
         LinearLayout statusCard = card();
@@ -199,7 +259,7 @@ public final class MainActivity extends Activity {
         settingsCard.addView(colorRow);
         settingsCard.addView(space(5));
         settingsCard.addView(label(
-            "Enter a six-digit HEX color or choose one from the color picker.",
+            "Black helps dim the display. A warmer HEX tint shifts away from blue; keep it subtle for clear text.",
             12,
             SECONDARY_TEXT
         ));
@@ -210,7 +270,7 @@ public final class MainActivity extends Activity {
         intensityHeader.setOrientation(LinearLayout.HORIZONTAL);
         intensityHeader.setGravity(Gravity.CENTER_VERTICAL);
         intensityHeader.addView(
-            label("Intensity", 15, PRIMARY_TEXT, true),
+            label("Filter strength", 15, PRIMARY_TEXT, true),
             new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         );
         opacityValue = label("38%", 14, ACCENT, true);
@@ -226,7 +286,7 @@ public final class MainActivity extends Activity {
         opacitySeekBar = new SeekBar(this);
         opacitySeekBar.setMax(80);
         opacitySeekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        opacitySeekBar.setThumbTintList(ColorStateList.valueOf(Color.rgb(255, 219, 177)));
+        opacitySeekBar.setThumbTintList(ColorStateList.valueOf(ACCENT_THUMB));
         opacitySeekBar.setProgressBackgroundTintList(ColorStateList.valueOf(BORDER));
         opacitySeekBar.setContentDescription("Filter intensity");
         opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -268,9 +328,9 @@ public final class MainActivity extends Activity {
         page.addView(space(14));
 
         TextView note = label(
-            "Color overlay only. Smart text and background separation is not available yet. Screen content stays on your device.",
+            "A software overlay can dim or tint pixels; it does not change the panel backlight or capture screen content.",
             11,
-            Color.rgb(126, 136, 150)
+            NOTE_TEXT
         );
         note.setGravity(Gravity.CENTER);
         page.addView(note);
@@ -333,7 +393,6 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        FilterSettings current = FilterSettings.load(this);
         new FilterSettings(
             normalized,
             opacitySeekBar.getProgress(),
@@ -557,7 +616,7 @@ public final class MainActivity extends Activity {
         SeekBar seekBar = new SeekBar(this);
         seekBar.setMax(max);
         seekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        seekBar.setThumbTintList(ColorStateList.valueOf(Color.rgb(255, 219, 177)));
+        seekBar.setThumbTintList(ColorStateList.valueOf(ACCENT_THUMB));
         seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(BORDER));
         seekBar.setContentDescription(title);
         parent.addView(seekBar);
@@ -577,7 +636,7 @@ public final class MainActivity extends Activity {
             filterActionButton.setContentDescription("Turn off filter");
         } else {
             filterActionButton.setText("Turn on filter");
-            filterActionButton.setTextColor(Color.rgb(28, 22, 16));
+            filterActionButton.setTextColor(ACCENT_TEXT);
             filterActionButton.setBackground(rounded(ACCENT, dp(12), ACCENT));
             filterActionButton.setContentDescription("Turn on filter");
         }
@@ -627,7 +686,7 @@ public final class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER);
         button.setMinHeight(dp(42));
         button.setPadding(dp(9), dp(10), dp(9), dp(10));
-        button.setTextColor(primary ? Color.rgb(28, 22, 16) : PRIMARY_TEXT);
+        button.setTextColor(primary ? ACCENT_TEXT : PRIMARY_TEXT);
         button.setBackground(rounded(
             primary ? ACCENT : SURFACE_RAISED,
             dp(12),

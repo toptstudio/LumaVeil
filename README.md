@@ -1,40 +1,46 @@
 # LumaVeil
 
-LumaVeil is an Android screen-comfort application with a floating screen filter, custom HEX tint, adjustable intensity, and automatic awareness of Android's system light/dark setting.
-
-The Android project lives directly in [app/](app/). This directory is the project root; there is no nested app module and no Gradle wrapper.
+LumaVeil is a tiny native Android screen-comfort app with a transparent display overlay, a custom HEX tint, adjustable filter strength, and a floating shortcut.
 
 ## Current implementation
 
-- Native Android settings interface.
-- Android-approved display-over-other-apps permission flow.
-- Transparent, non-touchable screen color overlay.
-- Custom six-digit HEX tint and adjustable overlay intensity.
-- Draggable floating LumaVeil shortcut.
-- Foreground service with a persistent notification and stop action.
-- Automatic pause when Android's global system theme is dark.
-- Local-only settings storage.
+- Native Android controls with automatic light and dark appearance based on the system theme.
+- Transparent, non-touchable overlay shown over other apps after the user grants Android display-over-other-apps access.
+- Custom six-digit HEX tint and adjustable filter strength.
+- Floating, draggable LumaVeil shortcut.
+- Foreground service with a persistent notification and a stop action.
+- Local-only settings storage; the app does not capture or upload screen content.
 
-## Build
+## Night-reading guidance
 
-See [app/BUILD.md](app/BUILD.md) for local Android SDK build instructions.
+A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX tint can reduce the blue component relative to a neutral white display. Keep the strength comfortable enough to preserve text contrast and legibility. This is a software pixel overlay, not a hardware brightness or display-white-point control. Its effect can vary by panel technology and device.
 
-GitHub Actions automatically builds and verifies the APK on pushes and pull requests targeting `main`. You can also start a build manually from the repository's **Actions** tab. Download the signed APK from the successful workflow run's Artifacts section.
+## Build and size
 
-## Project-local build JARs
+The Android project lives directly in [app/](app/). It uses a small Java-only build pipeline rather than Gradle or third-party UI libraries. R8 shrinks and optimizes the bytecode, and the APK build reports the final file size. The previous testing APK was 25,077 bytes; 20 KB is an optimisation goal, not a guaranteed limit. Essential manifest, DEX, and resource data must remain intact.
 
-The workflow caches and force-stages API 37.0 `android.jar` and pinned R8 9.5.32 in [app/toolchain/](app/toolchain/README.md). The local `build.sh` copies the platform JAR from an installed SDK and downloads R8 when either file is missing. Build Tools 37.0.0 and JDK 17+ are still required.
+See [app/BUILD.md](app/BUILD.md) for local build instructions.
+
+## GitHub Actions and signing
+
+GitHub Actions builds and verifies the APK on pushes and pull requests targeting `main`. Builds without a persistent signing key remain downloadable as workflow artifacts, but they do not update the public testing release.
+
+For repeatable installs and updates, configure the repository Actions secrets:
+- `LUMAVEIL_SIGNING_KEYSTORE_BASE64`
+- `LUMAVEIL_KEYSTORE_PASSWORD`
+- `LUMAVEIL_KEY_ALIAS`
+- `LUMAVEIL_KEY_PASSWORD`
+
+Keep the keystore private and never commit it to the repository. Do not use a keystore that is already publicly exposed. A change of signing key requires uninstalling the previously installed build once; subsequent builds using the same key can update in place.
+
+## Toolchain
+
+The workflow caches and force-stages API 37.0 `android.jar` and pinned R8 9.5.32 in [app/toolchain/](app/toolchain/README.md). Build Tools 37.0.0 and JDK 17+ are required. No Gradle wrapper or additional app library is needed.
 
 ## Testing release
 
-Successful builds pushed to `main` publish or update the public `v0.1.0-beta.1` testing pre-release, containing only the APK. Testing builds may contain bugs or incomplete features and are not intended for production use.
-
-## Copyright and third-party notices
-
-Original LumaVeil source and project materials are copyright Topt Studio. Android SDK and R8 are third-party build components and remain subject to their own terms. See [app/NOTICE.md](app/NOTICE.md).
+The public `v0.1.0-beta.1` pre-release is updated only when the build is signed with the configured persistent LumaVeil key. The release contains the APK only and is marked as a testing preview.
 
 ## Current limitations
 
-The current filter is a color overlay. It does not yet identify individual third-party apps' visual themes or recolor text/background pixels separately. Those capabilities require an explicit screen-capture consent flow and on-device image/text analysis. Protected screens may not be capturable. No screen content is currently captured or uploaded.
-
-LumaVeil is intended to improve nighttime viewing comfort; it does not guarantee eye protection or battery savings on every display.
+The overlay applies one user-selected tint to the screen. It does not identify individual apps' visual themes, selectively recolor text/background regions, or control the hardware backlight. Those capabilities would require additional Android permissions or screen-capture processing and are not implemented. LumaVeil is intended as a user-adjustable comfort filter; it does not guarantee eye protection or improved sleep.
