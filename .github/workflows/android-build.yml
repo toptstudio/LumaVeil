@@ -69,7 +69,7 @@ jobs:
           packages: "platform-tools"
           log-accepted-android-sdk-licenses: "false"
 
-      - name: Cache project-local Android platform and D8 JARs
+      - name: Cache project-local Android platform and R8 JAR
         uses: actions/cache@v5
         with:
           path: |
@@ -109,7 +109,7 @@ jobs:
           test -x "$BUILD_TOOLS_DIR/zipalign"
           test -x "$BUILD_TOOLS_DIR/apksigner"
 
-      - name: Force-stage project-local Android and D8 JARs
+      - name: Force-stage project-local Android and R8 JAR
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -132,9 +132,9 @@ jobs:
             fi
           fi
           if [[ ! -s "$R8_JAR" ]]; then
-            D8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
+            R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
             curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
-              "$D8_URL" -o "$R8_JAR.download"
+              "$R8_URL" -o "$R8_JAR.download"
             test -s "$R8_JAR.download"
             mv -f "$R8_JAR.download" "$R8_JAR"
           fi
@@ -143,7 +143,7 @@ jobs:
           jar tf "$R8_JAR" >/dev/null
           R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
           [[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || {
-            echo "Unexpected D8 version: $R8_VERSION_OUTPUT" >&2
+            echo "Unexpected R8 version: $R8_VERSION_OUTPUT" >&2
             exit 1
           }
           echo "Project-local build JARs are ready:"
