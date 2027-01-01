@@ -11,10 +11,10 @@ OBJ_DIR="$BUILD_DIR/obj"
 DEX_DIR="$GEN_DIR/dex"
 BIN_DIR="$PROJECT_DIR/bin"
 TOOLCHAIN_DIR="$PROJECT_DIR/toolchain"
-R8_VERSION="${R8_VERSION:-8.1.56}"
+R8_VERSION="${R8_VERSION:-9.5.32}"
 R8_JAR="${R8_JAR:-$TOOLCHAIN_DIR/r8.jar}"
-ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-36}"
-ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-36.0.0}"
+ANDROID_API_LEVEL="${ANDROID_API_LEVEL:-37}"
+ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-37.0.0}"
 APP_VERSION_NAME="${APP_VERSION_NAME:-0.1.0}"
 APP_VERSION_CODE="${APP_VERSION_CODE:-1}"
 APK_NAME="${APK_NAME:-LumaVeil-Android}"
@@ -75,6 +75,13 @@ if [[ ! -s "$PROJECT_DIR/debug.keystore" ]]; then
     bash "$PROJECT_DIR/gen-debug-key.sh"
 fi
 
+R8_VERSION_OUTPUT=""
+if [[ -s "$R8_JAR" ]]; then
+    R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
+fi
+if [[ "$R8_VERSION_OUTPUT" != *"$R8_VERSION"* ]]; then
+    rm -f "$R8_JAR"
+fi
 if [[ ! -s "$R8_JAR" ]]; then
     R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
     printf 'Downloading R8 %s to %s...\n' "$R8_VERSION" "$R8_JAR"
@@ -83,7 +90,8 @@ if [[ ! -s "$R8_JAR" ]]; then
     mv -f "$R8_JAR.tmp" "$R8_JAR"
 fi
 
-java -cp "$R8_JAR" com.android.tools.r8.R8 --version >/dev/null
+R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
+[[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || fail "R8 JAR version does not match the pinned version $R8_VERSION."
 jar tf "$ANDROID_JAR" >/dev/null
 
 rm -rf "$BUILD_DIR" "$BIN_DIR"

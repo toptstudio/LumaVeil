@@ -9,8 +9,8 @@ app/toolchain/android.jar
 app/toolchain/r8.jar
 ```
 
-- `android.jar` is copied from the installed Android SDK Platform 36 by the workflow and by `build.sh` when the SDK platform is available. The SDK's original file is left in place.
-- `r8.jar` is pinned to R8 8.1.56. The workflow restores it into this directory; `build.sh` downloads it from Google's Maven repository when it is missing.
+- `android.jar` is copied from the installed Android SDK Platform 37 by the workflow and by `build.sh` when the SDK platform is available. The SDK's original file is left in place.
+- `r8.jar` is pinned to R8 9.5.32. The workflow restores it into this directory; `build.sh` downloads it from Google's Maven repository when it is missing.
 - Both JARs are ignored by Git. The workflow caches them in the project-local directory, but does not commit or upload the raw platform JARs as build artifacts.
 
 Run the build from this directory with:
@@ -19,6 +19,6 @@ Run the build from this directory with:
 bash build.sh
 ```
 
-A local Android SDK installation is still required for Build Tools 36.0.0 (`aapt2`, `zipalign`, and `apksigner`). Set `ANDROID_SDK_ROOT` or `ANDROID_HOME` if the SDK is not installed in a standard location. JDK 17+, `curl`, `zip`, and `unzip` are also required.
+A local Android SDK installation is still required for Build Tools 37.0.0 (`aapt2`, `zipalign`, and `apksigner`). Set `ANDROID_SDK_ROOT` or `ANDROID_HOME` if the SDK is not installed in a standard location. JDK 17+, `curl`, `zip`, and `unzip` are also required.
 
 The `R8_JAR` and `ANDROID_JAR` environment variables can override the default JAR paths.

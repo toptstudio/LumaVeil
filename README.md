@@ -23,7 +23,11 @@ GitHub Actions automatically builds and verifies the APK on pushes and pull requ
 
 ## Project-local build JARs
 
-The workflow caches and force-stages API 36 `android.jar` and pinned R8 8.1.56 in [app/toolchain/](app/toolchain/README.md). The local `build.sh` copies the platform JAR from an installed SDK and downloads R8 when either file is missing. Build Tools 36.0.0 and JDK 17+ are still required.
+The workflow caches and force-stages API 37 `android.jar` and pinned R8 9.5.32 in [app/toolchain/](app/toolchain/README.md). The local `build.sh` copies the platform JAR from an installed SDK and downloads R8 when either file is missing. Build Tools 37.0.0 and JDK 17+ are still required.
+
+## Testing release
+
+Successful builds pushed to `main` publish or update the public `v0.1.0-beta.1` testing pre-release, containing only the APK. Testing builds may contain bugs or incomplete features and are not intended for production use.
 
 ## Copyright and third-party notices
 

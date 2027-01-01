@@ -27,10 +27,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ANDROID_API_LEVEL: "36"
-  ANDROID_BUILD_TOOLS_VERSION: "36.0.0"
+  ANDROID_API_LEVEL: "37"
+  ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
   APP_VERSION_NAME: "0.1.0"
-  R8_VERSION: "8.1.56"
+  R8_VERSION: "9.5.32"
   APK_NAME: "LumaVeil-Android"
 
 jobs:
@@ -63,7 +63,7 @@ jobs:
           path: |
             app/toolchain/android.jar
             app/toolchain/r8.jar
-          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_API_LEVEL }}-r8-${{ env.R8_VERSION }}-v2
+          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_API_LEVEL }}-r8-${{ env.R8_VERSION }}-v3
 
       - name: Install only missing Android SDK components
         shell: bash
@@ -106,13 +106,19 @@ jobs:
 
           mkdir -p app/toolchain
 
-          # Keep the SDK installation intact and overwrite the project-local copy.
+          # Refresh the project-local platform copy without moving the SDK's original.
           SDK_ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
           test -s "$SDK_ANDROID_JAR"
           install -m 0644 "$SDK_ANDROID_JAR" app/toolchain/android.jar
 
-          # Restore the pinned R8 JAR into the same project-local toolchain folder.
+          # Replace a stale cached R8 jar with the pinned stable release.
           R8_JAR="app/toolchain/r8.jar"
+          if [[ -s "$R8_JAR" ]]; then
+            CACHED_R8_VERSION="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1 || true)"
+            if [[ "$CACHED_R8_VERSION" != *"$R8_VERSION"* ]]; then
+              rm -f "$R8_JAR"
+            fi
+          fi
           if [[ ! -s "$R8_JAR" ]]; then
             R8_URL="https://dl.google.com/dl/android/maven2/com/android/tools/r8/$R8_VERSION/r8-$R8_VERSION.jar"
             curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
@@ -123,7 +129,11 @@ jobs:
 
           jar tf app/toolchain/android.jar >/dev/null
           jar tf "$R8_JAR" >/dev/null
-          java -cp "$R8_JAR" com.android.tools.r8.R8 --version
+          R8_VERSION_OUTPUT="$(java -cp "$R8_JAR" com.android.tools.r8.R8 --version 2>&1)"
+          [[ "$R8_VERSION_OUTPUT" == *"$R8_VERSION"* ]] || {
+            echo "Unexpected R8 version: $R8_VERSION_OUTPUT" >&2
+            exit 1
+          }
           echo "Project-local build JARs are ready:"
           ls -lh app/toolchain/android.jar app/toolchain/r8.jar
 
@@ -222,3 +232,63 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  publish-test-prerelease:
+    name: Publish or update LumaVeil testing pre-release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - build-and-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download verified APK artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: LumaVeil-Android-${{ github.sha }}
+          path: release-assets
+
+      - name: Publish or update testing pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE_APK="release-assets/LumaVeil-Android.apk"
+          APK="release-assets/LumaVeil-${APP_VERSION_NAME}.apk"
+          RELEASE_TAG="v${APP_VERSION_NAME}-beta.1"
+          RELEASE_TITLE="LumaVeil ${APP_VERSION_NAME} (Testing Preview)"
+          RELEASE_NOTES="Public testing preview. This build may contain bugs or incomplete features and is not intended for production use."
+
+          test -s "$SOURCE_APK"
+          cp "$SOURCE_APK" "$APK"
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Keep the testing tag and its one APK aligned with the latest successful main build.
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
+              -f sha="$GITHUB_SHA" -F force=true
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_TITLE" \
+              --notes "$RELEASE_NOTES" \
+              --prerelease
+
+            while IFS= read -r ASSET_NAME; do
+              [[ -n "$ASSET_NAME" ]] || continue
+              gh release delete-asset "$RELEASE_TAG" "$ASSET_NAME" \
+                --repo "$GITHUB_REPOSITORY" --yes
+            done < <(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name')
+
+            gh release upload "$RELEASE_TAG" "$APK" \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --prerelease \
+              --notes "$RELEASE_NOTES"
+          fi

@@ -32,15 +32,15 @@ app/toolchain/android.jar
 app/toolchain/r8.jar
 ```
 
-The GitHub Actions workflow caches these exact paths. Every workflow run force-copies the installed API 36 `android.jar` into `app/toolchain/android.jar` (without moving or damaging the SDK's own copy). It restores pinned R8 8.1.56 into `app/toolchain/r8.jar` if the cached copy is missing. The jars are validated before the build starts.
+The GitHub Actions workflow caches these exact paths. Every workflow run force-copies the installed API 37 `android.jar` into `app/toolchain/android.jar` (without moving or damaging the SDK's own copy). It restores pinned R8 9.5.32 into `app/toolchain/r8.jar` if the cached copy is missing. The jars are validated before the build starts.
 
-When you run `build.sh` locally, it copies the API 36 platform JAR from your installed SDK into `app/toolchain/android.jar` and downloads R8 8.1.56 if needed. You do not need to manually place either JAR.
+When you run `build.sh` locally, it copies the API 37 platform JAR from your installed SDK into `app/toolchain/android.jar` and downloads R8 9.5.32 if needed. You do not need to manually place either JAR.
 
 ## Requirements
 
 - JDK 17 or newer: `java`, `javac`, `keytool`, and `jar`.
-- Android SDK Platform 36.
-- Android SDK Build Tools 36.0.0: `aapt2`, `zipalign`, and `apksigner`.
+- Android SDK Platform 37.
+- Android SDK Build Tools 37.0.0: `aapt2`, `zipalign`, and `apksigner`.
 - `curl`, `zip`, `unzip`, and Bash.
 
 Set the SDK location if it is not installed in a standard location, then run:
@@ -61,7 +61,7 @@ bash gen-debug-key.sh
 
 ## GitHub Actions
 
-The workflow at `.github/workflows/android-build.yml` builds on pushes and pull requests targeting `main`, and can also be started manually from the Actions tab. It caches the project-local JARs, installs only missing Android SDK components, force-stages the platform and R8 JARs in `app/toolchain/`, runs shell checks and CodeQL Java security analysis, builds and verifies the APK, and uploads the APK as a workflow artifact.
+The workflow at `.github/workflows/android-build.yml` builds on pushes and pull requests targeting `main`, and can also be started manually from the Actions tab. Every successful push to `main` publishes or updates the `v0.1.0-beta.1` testing pre-release with one APK asset. It caches the project-local JARs, installs only missing Android SDK components, force-stages the platform and R8 JARs in `app/toolchain/`, runs shell checks and CodeQL Java security analysis, builds and verifies the APK, and uploads the APK as a workflow artifact.
 
 To retrieve a build, open the repository's **Actions** tab, open the successful **Android Build and Security Review** run, and download the `LumaVeil-Android-<commit>` artifact.
 
@@ -71,7 +71,7 @@ To retrieve a build, open the repository's **Actions** tab, open the successful 
 app/bin/LumaVeil-Android.apk
 ```
 
-The APK is signed with a local development key. By default, CI generates a temporary key for each run, so a later APK may require uninstalling the earlier build before installation. For repeatable update installs, create a JKS debug keystore with `bash app/gen-debug-key.sh`, base64-encode it (for example, `base64 -w0 app/debug.keystore`), and save the output as the repository Actions secret `LUMAVEIL_DEBUG_KEYSTORE_BASE64`. The workflow restores and validates that key when the secret is configured. Keep this secret private and never use a development key for production distribution.
+The APK is signed with a local development key. The GitHub workflow publishes `LumaVeil-0.1.0.apk` as a testing pre-release; this is a public testing preview and may contain bugs or incomplete features, so it is not intended for production use. By default, CI generates a temporary key for each run, so a later APK may require uninstalling the earlier build before installation. For repeatable update installs, create a JKS debug keystore with `bash app/gen-debug-key.sh`, base64-encode it (for example, `base64 -w0 app/debug.keystore`), and save the output as the repository Actions secret `LUMAVEIL_DEBUG_KEYSTORE_BASE64`. The workflow restores and validates that key when the secret is configured. Keep this secret private and never use a development key for production distribution.
 
 ## Current implementation limits
 

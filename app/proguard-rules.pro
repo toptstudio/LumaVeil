@@ -1,3 +1,7 @@
+# Copyright (c) 2027 Topt Studio. All rights reserved.
+# R8 release mode performs shrinking, optimization, and obfuscation.
+-allowaccessmodification
+
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 
 -keep,allowoptimization class studio.topt.lumaveil.MainActivity {
