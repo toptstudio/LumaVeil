@@ -59,10 +59,6 @@ public final class MainActivity extends Activity {
         return settings;
     }
 
-    private boolean hasOverlayPermission() {
-        return readCurrentSettings().overlayPermissionGranted;
-    }
-
     private void applyDarkSystemBars(Window window) {
         int flags = window.getDecorView().getSystemUiVisibility();
         flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -94,7 +90,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         registerStateReceiver();
-        reconcileStateOnResume();
+        syncRunningState();
     }
 
     @Override
@@ -132,10 +128,6 @@ public final class MainActivity extends Activity {
         } catch (IllegalArgumentException ignored) {
         }
         stateReceiverRegistered = false;
-    }
-
-    private void reconcileStateOnResume() {
-        syncRunningState(true);
     }
 
     private void refreshUiFromSettings() {
@@ -207,16 +199,6 @@ public final class MainActivity extends Activity {
             }
         });
 
-        hexInput.setOnFocusChangeListener((view, hasFocus) -> {
-            if (!hasFocus) {
-                String normalized = currentHexColor();
-                if (normalized != null) {
-                    hexInput.setError(null);
-                    saveSelectedColor(normalized);
-                }
-            }
-        });
-
         opacitySeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -259,20 +241,21 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleFilter() {
-        if (readCurrentSettings().enabled) {
+        FilterSettings settings = readCurrentSettings();
+        if (settings.enabled) {
             stopFilter();
         } else {
-            applyFilter();
+            applyFilter(settings);
         }
     }
 
-    private void applyFilter() {
+    private void applyFilter(FilterSettings settings) {
         String normalized = currentHexColor();
         if (normalized == null) {
             hexInput.setError(getString(R.string.error_invalid_hex));
             return;
         }
-        if (!hasOverlayPermission()) {
+        if (!settings.overlayPermissionGranted) {
             Toast.makeText(this, R.string.toast_allow_display, Toast.LENGTH_LONG).show();
             openOverlayPermissionSettings();
             return;
@@ -340,31 +323,26 @@ public final class MainActivity extends Activity {
         Toast.makeText(this, R.string.toast_filter_off, Toast.LENGTH_SHORT).show();
     }
 
-    private void refreshRunningService(FilterSettings settings) {
-        if (settings.enabled) {
-            try {
-                startOverlayService(OverlayService.ACTION_REFRESH);
-            } catch (RuntimeException error) {
-                settings = settings.withEnabled(false);
-                settings.save(this);
-            }
+    private FilterSettings ensureRunningService(FilterSettings settings) {
+        if (!settings.enabled) {
+            return settings;
         }
-        refreshStatus(settings);
+        try {
+            startOverlayService(OverlayService.ACTION_REFRESH);
+        } catch (RuntimeException error) {
+            settings = settings.withEnabled(false);
+            settings.save(this);
+        }
+        return settings;
     }
 
-    private void syncRunningState(boolean reloadControls) {
-        FilterSettings settings = readCurrentSettings();
-        if (settings.enabled) {
-            try {
-                startOverlayService(OverlayService.ACTION_REFRESH);
-            } catch (RuntimeException error) {
-                settings = settings.withEnabled(false);
-                settings.save(this);
-            }
-        }
-        if (reloadControls) {
-            loadControls(settings);
-        }
+    private void refreshRunningService(FilterSettings settings) {
+        refreshStatus(ensureRunningService(settings));
+    }
+
+    private void syncRunningState() {
+        FilterSettings settings = ensureRunningService(readCurrentSettings());
+        loadControls(settings);
         refreshStatus(settings);
     }
 
