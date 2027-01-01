@@ -2,9 +2,7 @@ package studio.topt.lumaveil.overlay;
 
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Build;
-import android.provider.Settings;
 import android.view.WindowManager;
 
 public final class OverlayCompat {
@@ -23,14 +21,6 @@ public final class OverlayCompat {
             return true;
         }
         return Api23.canDrawOverlays(context);
-    }
-
-    public static Intent permissionSettingsIntent(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return null;
-        }
-        return new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:" + context.getPackageName()));
     }
 
     public static void startService(Context context, Intent intent) {
