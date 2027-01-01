@@ -8,14 +8,14 @@ LumaVeil is a tiny native Android screen-comfort app with a transparent display 
 - Transparent, non-touchable overlay shown over other apps after the user grants Android display-over-other-apps access.
 - Custom six-digit HEX tint and adjustable filter strength.
 - Foreground service with a persistent running notification and a stop action; the service keeps the filter active when the app is in the background.
-- Local-only JSON settings in `filesDir/luma-veil.json`; no database, SharedPreferences or app-written runtime cache files.
+- One local JSON state file in `filesDir/luma-veil.json` containing only `H` (HEX color), `O` (opacity), `OP` (overlay permission) and `R` (running state); no database or SharedPreferences.
 - Permission-loss reconciliation keeps JSON `R=0` when overlay access is unavailable and updates the open main screen when the foreground service stops.
 
 ## Runtime storage
 
 LumaVeil stores its small settings document at `filesDir/luma-veil.json`. It does not write app data into `cacheDir`. Android may still create its own ART/Dalvik optimized-code artifacts for installed DEX files; those are managed by Android, not by LumaVeil's Java code. Build outputs are separate and live in `app/.build/`, `app/bin/` and the project toolchain directory.
 
-The app logs read-only sizes and entry names for `filesDir`, `cacheDir` and `codeCacheDir` under the `LumaVeil` Logcat tag. This helps distinguish the JSON settings file from Android-managed runtime code caches.
+The app contains no application Log calls or cache-inspection code. Android may still produce its own ART-managed verification/optimization artifacts.
 
 ## Night-reading guidance
 
@@ -51,3 +51,8 @@ The overlay applies one user-selected tint to the screen. It does not identify i
 The main screen structure is defined in `app/res/layout/activity_main.xml`; interface text is in `app/res/values/strings.xml`, colors are in `colors.xml`, and reusable panel/button shapes are XML drawables. Java remains responsible for interactions, permission checks, the overlay service and JSON settings state. These Android resources are compiled into the APK and are not separate post-install cache files.
 
 The build compresses resource entries first, then adds `classes.dex` as a stored ZIP entry and restores `resources.arsc` as stored. `zipalign` aligns uncompressed entries before APK signing. This permits direct mapping of aligned APK entries where Android supports it; it does not disable ART verification, JIT/AOT compilation or Android-managed runtime artifacts.
+
+
+## Resource and state separation
+
+The JSON document contains operational state only: `H`, `O`, `OP` and `R`. Static interface text and colors stay in Android XML resources and are not duplicated in Java string literals or JSON. Java retains the runtime logic and view bindings. The application has no Log calls and no cache-diagnostics code.

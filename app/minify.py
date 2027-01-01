@@ -11,9 +11,32 @@ NUMBER=re.compile(r"(?:0[xX][0-9a-fA-F_]+[lL]?|0[bB][01_]+[lL]?|(?:[0-9][0-9_]*(
 RESOURCE_REF=re.compile(r"[@?]\+?(?:(?P<pkg>[A-Za-z0-9_.]+):)?(?P<type>[A-Za-z_][A-Za-z0-9_]*)/(?P<name>[A-Za-z_][A-Za-z0-9_.]*)")
 JAVA_RESOURCE_REF=re.compile(r"\bR\.(?P<type>[A-Za-z_]\w*)\.(?P<name>[A-Za-z_]\w*)\b")
 RENAMES={
-"MainActivity.java":{"DEFAULT_HEX_COLOR":"c0","BG":"c1","S":"c2","SR":"c3","B":"c4","PT":"c5","ST":"c6","A":"c7","AT":"c8","AB":"c9","hexInput":"f0","colorPreview":"f1","opacitySeekBar":"f2","opacityValue":"f3","statusTitle":"f4","statusDetail":"f5","filterActionButton":"f6","permissionCard":"f7","suppressControlEvents":"f8","applyDarkSystemBars":"m0","buildScreen":"m1","loadControls":"m2","toggleFilter":"m3","applyFilter":"m4","stopFilter":"m5","refreshRunningService":"m6","startOverlayService":"m7","openOverlayPermissionSettings":"m8","applyValidHexInput":"m9","saveSelectedColor":"ma","updateColorPreview":"mb","refreshStatus":"me","card":"mf","label":"mg","actionButton":"mh","divider":"mi","rounded":"mj","space":"mk","spaceHorizontal":"ml","dp":"mm"},
-"FilterSettings.java":{"clampOpacity":"m0"},
-"OverlayService.java":{"NOTIFICATION_ID":"c0","windowManager":"f0","filterView":"f1","receiverRegistered":"f2","configurationReceiver":"f3","startAsForeground":"m0","refreshWindows":"m1","showOrUpdateFilter":"m2","removeFilterWindow":"m3"}}
+"MainActivity.java":{
+"NOTIFICATION_PERMISSION_REQUEST":"a0",
+"hexInput":"a1","opacitySeekBar":"a2","opacityValue":"a3","statusTitle":"a4",
+"statusDetail":"a5","filterActionButton":"a6","permissionCard":"a7",
+"suppressControlEvents":"a8","pendingFilterHex":"a9","stateReceiverRegistered":"aa",
+"serviceStateReceiver":"ab","hasOverlayPermission":"b0","registerStateReceiver":"b1",
+"unregisterStateReceiver":"b2","reconcileStateOnResume":"b3","refreshUiFromSettings":"b4",
+"buildScreen":"b5","loadControls":"b6","toggleFilter":"b7","applyFilter":"b8",
+"startFilter":"b9","stopFilter":"ba","refreshRunningService":"bb",
+"startOverlayService":"bc","openOverlayPermissionSettings":"bd",
+"applyValidHexInput":"be","saveSelectedColor":"bf","tintSeekBar":"bg",
+"refreshStatus":"bh","isHexDigit":"bi","prepareWindow":"bj","apply":"bk"
+},
+"FilterSettings.java":{
+"FILE":"a0","LIMIT":"a1","settingsFile":"a2","defaults":"a3","isHexDigit":"a4"
+},
+"OverlayService.java":{
+"NOTIFICATION_ID":"a0","windowManager":"a1","appOpsManager":"a2","filterView":"a3",
+"receiverRegistered":"a4","appOpsWatcherRegistered":"a5","serviceDestroyed":"a6",
+"mainHandler":"a7","configurationReceiver":"a8","overlayPermissionListener":"a9",
+"startAsForeground":"b0","syncOverlayPermission":"b1","handleOverlayPermissionChanged":"b2",
+"refreshWindows":"b3","showOrUpdateFilter":"b4","stopAfterFailure":"b5",
+"publishState":"b6","removeFilterWindow":"b7"
+},
+"OverlayCompat.java":{"Api23":"a0","canDrawOverlays":"a1"}
+}
 
 def java_tokens(s):
  out=[];i=0

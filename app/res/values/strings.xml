@@ -34,4 +34,5 @@
     <string name="notification_channel_description">Shows when the LumaVeil screen filter is running.</string>
     <string name="notification_title">LumaVeil is running</string>
     <string name="notification_text">The screen filter is active and working in the background.</string>
+    <string name="overlay_description">LumaVeil screen color filter</string>
 </resources>

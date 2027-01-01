@@ -18,7 +18,6 @@ import android.text.InputFilter;
 import android.text.Spanned;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -28,14 +27,12 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.File;
 
 
 
 public final class MainActivity extends Activity {
 
     private static final int NOTIFICATION_PERMISSION_REQUEST = 1001;
-    private static final String TAG = "LumaVeil";
 
     private EditText hexInput;
     private SeekBar opacitySeekBar;
@@ -52,11 +49,6 @@ public final class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (OverlayService.ACTION_STATE_CHANGED.equals(intent.getAction())) {
-                Log.i(
-                    TAG,
-                    "Service broadcast: R=" + intent.getIntExtra(OverlayService.EXTRA_RUNNING, 0)
-                        + ", OP=" + intent.getIntExtra(OverlayService.EXTRA_OVERLAY_PERMISSION, 0)
-                );
                 refreshUiFromSettings();
             }
         }
@@ -82,7 +74,6 @@ public final class MainActivity extends Activity {
         buildScreen();
         loadControls();
         refreshStatus();
-        logStorageSnapshot();
     }
 
     @Override
@@ -137,13 +128,11 @@ public final class MainActivity extends Activity {
         } else if (FilterSettings.load(this).enabled) {
             try {
                 startOverlayService(OverlayService.ACTION_REFRESH);
-            } catch (RuntimeException error) {
-                Log.e(TAG, "Unable to restore the running filter service.", error);
+            } catch (RuntimeException ignored) {
                 FilterSettings.setEnabled(this, false);
             }
         }
         refreshUiFromSettings();
-        logStorageSnapshot();
     }
 
     private void refreshUiFromSettings() {
@@ -152,64 +141,6 @@ public final class MainActivity extends Activity {
         }
         loadControls();
         refreshStatus();
-    }
-
-    private void logStorageSnapshot() {
-        File settings = new File(getFilesDir(), "luma-veil.json");
-        File dataDir = getFilesDir().getParentFile();
-        File cache = dataDir == null ? null : new File(dataDir, "cache");
-        File codeCache = Build.VERSION.SDK_INT >= 21 && dataDir != null
-            ? new File(dataDir, "code_cache")
-            : null;
-        Log.i(
-            TAG,
-            "Storage snapshot: settings=" + settings.length() + "B at " + settings.getAbsolutePath()
-                + "; cacheDir=" + directorySize(cache) + "B [" + directorySummary(cache) + "]"
-                + "; codeCacheDir=" + directorySize(codeCache) + "B [" + directorySummary(codeCache) + "]"
-        );
-    }
-
-    private static long directorySize(File directory) {
-        if (directory == null || !directory.exists()) {
-            return 0L;
-        }
-        if (directory.isFile()) {
-            return directory.length();
-        }
-        File[] children = directory.listFiles();
-        if (children == null) {
-            return 0L;
-        }
-        long total = 0L;
-        for (File child : children) {
-            total += directorySize(child);
-        }
-        return total;
-    }
-
-    private static String directorySummary(File directory) {
-        if (directory == null || !directory.exists()) {
-            return "unavailable";
-        }
-        File[] children = directory.listFiles();
-        if (children == null || children.length == 0) {
-            return "empty";
-        }
-        StringBuilder summary = new StringBuilder();
-        int count = Math.min(children.length, 8);
-        for (int i = 0; i < count; i++) {
-            if (summary.length() > 0) {
-                summary.append(", ");
-            }
-            summary.append(children[i].getName())
-                .append("=")
-                .append(directorySize(children[i]))
-                .append("B");
-        }
-        if (children.length > count) {
-            summary.append(", +").append(children.length - count).append(" more");
-        }
-        return summary.toString();
     }
 
     private void buildScreen() {
@@ -363,8 +294,7 @@ public final class MainActivity extends Activity {
             startOverlayService(OverlayService.ACTION_APPLY);
             refreshUiFromSettings();
             Toast.makeText(this, R.string.toast_starting, Toast.LENGTH_SHORT).show();
-        } catch (RuntimeException error) {
-            Log.e(TAG, "Unable to request the foreground filter service.", error);
+        } catch (RuntimeException ignored) {
             FilterSettings.setEnabled(this, false);
             refreshUiFromSettings();
             Toast.makeText(this, R.string.toast_start_failed, Toast.LENGTH_LONG).show();

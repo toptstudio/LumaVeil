@@ -17,7 +17,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -30,7 +29,6 @@ public final class OverlayService extends Service {
     public static final String EXTRA_RUNNING = "R";
     public static final String EXTRA_OVERLAY_PERMISSION = "OP";
 
-    private static final String TAG = "LumaVeil";
     private static final int NOTIFICATION_ID = 41;
 
     private WindowManager windowManager;
@@ -78,8 +76,7 @@ public final class OverlayService extends Service {
                     overlayPermissionListener
                 );
                 appOpsWatcherRegistered = true;
-            } catch (RuntimeException error) {
-                Log.w(TAG, "Overlay permission watcher could not be registered.", error);
+            } catch (RuntimeException ignored) {
             }
         }
     }
@@ -117,10 +114,9 @@ public final class OverlayService extends Service {
                 stopSelf(startId);
                 return START_NOT_STICKY;
             }
-            Log.i(TAG, "Foreground filter service is running.");
             return START_STICKY;
-        } catch (RuntimeException error) {
-            stopAfterFailure("Unable to start or attach the screen filter.", error);
+        } catch (RuntimeException ignored) {
+            stopAfterFailure();
             stopSelf(startId);
             return START_NOT_STICKY;
         }
@@ -139,7 +135,6 @@ public final class OverlayService extends Service {
         try {
             boolean granted = syncOverlayPermission();
             if (!granted) {
-                Log.w(TAG, "Overlay permission was revoked; setting R=0 and stopping the filter.");
                 removeFilterWindow();
                 publishState();
                 stopSelf();
@@ -151,8 +146,8 @@ public final class OverlayService extends Service {
             } else {
                 publishState();
             }
-        } catch (RuntimeException error) {
-            stopAfterFailure("Unable to reconcile overlay permission state.", error);
+        } catch (RuntimeException ignored) {
+            stopAfterFailure();
         }
     }
 
@@ -232,8 +227,8 @@ public final class OverlayService extends Service {
             }
             publishState();
             return true;
-        } catch (RuntimeException error) {
-            stopAfterFailure("The screen filter overlay could not be updated.", error);
+        } catch (RuntimeException ignored) {
+            stopAfterFailure();
             return false;
         }
     }
@@ -252,7 +247,7 @@ public final class OverlayService extends Service {
         if (filterView == null) {
             View view = new View(this);
             view.setBackgroundColor(overlayColor);
-            view.setContentDescription("LumaVeil screen color filter");
+            view.setContentDescription(getString(R.string.overlay_description));
 
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -264,7 +259,7 @@ public final class OverlayService extends Service {
                 PixelFormat.TRANSLUCENT
             );
             params.gravity = Gravity.TOP | Gravity.START;
-            params.setTitle("LumaVeil screen filter");
+            params.setTitle(getString(R.string.overlay_description));
             windowManager.addView(view, params);
             filterView = view;
         } else {
@@ -272,8 +267,7 @@ public final class OverlayService extends Service {
         }
     }
 
-    private void stopAfterFailure(String message, RuntimeException error) {
-        Log.e(TAG, message, error);
+    private void stopAfterFailure() {
         removeFilterWindow();
         FilterSettings.setEnabled(this, false);
         publishState();
@@ -295,8 +289,7 @@ public final class OverlayService extends Service {
         }
         try {
             windowManager.removeView(filterView);
-        } catch (RuntimeException error) {
-            Log.w(TAG, "Filter window was already removed.", error);
+        } catch (RuntimeException ignored) {
         }
         filterView = null;
     }
@@ -307,7 +300,6 @@ public final class OverlayService extends Service {
 
         FilterSettings settings = FilterSettings.load(this);
         if (settings.enabled) {
-            Log.w(TAG, "Service ended while R=1; correcting persisted state to R=0.");
             FilterSettings.setEnabled(this, false);
             publishState();
         }
