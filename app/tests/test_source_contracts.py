@@ -125,8 +125,9 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_service_stops_using_cached_settings_snapshot(self):
         service = read("src/com/luma/veil/OverlayService.java")
-        self.assertIn("settings = settings.withEnabled(false)", service)
-        self.assertIn("settings.save(this)", service)
+        self.assertIn("FilterSettings.setEnabled(this,false)", service)
+        self.assertIn("handleManualStop()", service)
+        self.assertIn("FilterSettings.setEnabled(context,false)", read("src/com/luma/veil/OverlayCompat.java"))
 
     def test_activity_uses_transparent_edge_to_edge_bars(self):
         activity = read("src/com/luma/veil/MainActivity.java")
@@ -720,7 +721,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("OverlayCompat.stopFilter(this)", main)
         self.assertIn("OverlayCompat.stopFilter(this)", settings)
         self.assertIn("OverlayCompat.stopFilter(this)", tile)
-        self.assertIn("removeFilterWindow();publishState(settings);stopSelf(startId)", service)
+        self.assertIn("if(!removeFilterWindow())", service)
+        self.assertIn("publishState(settings);stopSelf(startId);returnSTART_NOT_STICKY", service)
 
     def test_quick_settings_tile_requests_refresh_after_external_stop(self):
         android = "{http://schemas.android.com/apk/res/android}"
