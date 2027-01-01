@@ -552,5 +552,50 @@ class AndroidSourceContracts(unittest.TestCase):
             self.assertNotRegex(content, r"\b(?:android\.util\.)?Log\.(?:v|d|i|w|e|wtf)\s*\(")
 
 
+    def test_device_model_steps_use_separate_paragraphs_and_remove_name_guide(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
+        guide_text = " ".join(node.attrib.get(android + "text", "") for node in guide.iter())
+
+        self.assertEqual(
+            strings["device_model_steps"].split("\\n\\n"),
+            [
+                "1. Open About phone and note the exact Model or Model number (menu wording varies).",
+                "2. Check that exact regional variant on the manufacturer's official product or support page.",
+                "3. Under Display, confirm OLED/AMOLED, LCD/IPS/TFT, Mini-LED LCD or E-Ink/ePaper before selecting it here.",
+            ],
+        )
+        self.assertNotIn("device_model_terms", strings)
+        self.assertNotIn("@string/device_model_terms", guide_text)
+        self.assertNotIn("NAME GUIDE", " ".join(strings.values()))
+
+    def test_game_compatibility_pause_is_non_intrusive_and_does_not_claim_ban_protection(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        layout_ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        service = read("src/com/luma/veil/OverlayService.java")
+        manifest = read("AndroidManifest.xml")
+
+        self.assertIn("@+id/game_pause_button", layout_ids)
+        self.assertIn(
+            "findViewById(R.id.game_pause_button).setOnClickListener(view->pauseBeforeGaming())",
+            activity,
+        )
+        self.assertIn("current.withEnabled(false).save(this)", activity)
+        self.assertIn("stopService(new Intent(this,OverlayService.class))", activity)
+        self.assertIn("FLAG_NOT_TOUCHABLE", service)
+        self.assertIn("Free Fire", strings["settings_game_compatibility_detail"])
+        self.assertIn("PUBG Mobile", strings["settings_game_compatibility_detail"])
+        self.assertIn("BGMI", strings["settings_game_compatibility_detail"])
+        self.assertIn("No screen-filter app can promise zero ban risk", strings["settings_game_compatibility_detail"])
+        self.assertNotIn("PACKAGE_USAGE_STATS", manifest)
+        self.assertNotIn("BIND_ACCESSIBILITY_SERVICE", manifest)
+
+
 if __name__ == "__main__":
     unittest.main()
