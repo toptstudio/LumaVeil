@@ -69,21 +69,6 @@ class AndroidSourceContracts(unittest.TestCase):
         settings = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT"', settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
-        for display_id in (
-            "@+id/display_amoled",
-            "@+id/display_lcd",
-            "@+id/display_miniled",
-            "@+id/display_eink",
-            "@+id/display_unknown",
-        ):
-            button = next(
-                node for node in layout.iter()
-                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == display_id
-            )
-            self.assertGreaterEqual(
-                int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")),
-                48,
-            )
         self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
         self.assertIn("json.length()!=5", settings)
@@ -347,6 +332,21 @@ class AndroidSourceContracts(unittest.TestCase):
             "@+id/display_settings_button",
         ):
             self.assertIn(display_id, ids)
+        for display_id in (
+            "@+id/display_amoled",
+            "@+id/display_lcd",
+            "@+id/display_miniled",
+            "@+id/display_eink",
+            "@+id/display_unknown",
+        ):
+            button = next(
+                node for node in layout.iter()
+                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == display_id
+            )
+            self.assertGreaterEqual(
+                int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")),
+                48,
+            )
         self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
         self.assertIn('json.put(DT,displayType)', settings)
