@@ -10,7 +10,7 @@ app/toolchain/r8.jar
 ```
 
 - `android.jar` is copied from the installed Android SDK Platform 37.0.0 (API level 37) by the workflow and by `build.sh` when the SDK platform is available. The SDK's original file is left in place.
-- `r8.jar` contains Google's R8 shrinker and DEX compiler, pinned to version 9.5.32. It is downloaded from Google's Maven distribution for the R8/D8 toolset; the build invokes only the R8 shrinker and DEX compiler, not the R8 shrinker.
+- `r8.jar` contains Google's R8 shrinker and DEX compiler, pinned to version 9.5.32. It is downloaded from Google's Maven distribution and performs whole-program shrinking, optimization, minification and DEX generation.
 - Both JARs are ignored by Git. The workflow caches them in the project-local directory, but does not commit or upload the raw platform JARs as build artifacts.
 
 Run the build from this directory with:
