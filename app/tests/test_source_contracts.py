@@ -22,9 +22,11 @@ class AndroidSourceContracts(unittest.TestCase):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("FLAG_NOT_TOUCHABLE", service)
         self.assertIn("FLAG_LAYOUT_IN_SCREEN", service)
-        self.assertIn("params.setFitInsetsTypes(0)", service)
-        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", service)
-        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", service)
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("OverlayCompat.configureOverlayWindow(params)", service)
+        self.assertIn("params.setFitInsetsTypes(0)", compat)
+        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
+        self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
 
     def test_state_schema_remains_compact_and_local(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
