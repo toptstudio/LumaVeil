@@ -32,6 +32,29 @@ public final class OverlayCompat {
         }
     }
 
+    public static void configureOverlayWindow(WindowManager.LayoutParams params) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.configure(params);
+        } else if (Build.VERSION.SDK_INT >= 28) {
+            Api28.configure(params);
+        }
+    }
+
+    private static final class Api28 {
+        private static void configure(WindowManager.LayoutParams params) {
+            params.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+    }
+
+    private static final class Api30 {
+        private static void configure(WindowManager.LayoutParams params) {
+            params.setFitInsetsTypes(0);
+            params.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        }
+    }
+
     private static final class Api23 {
         private static boolean canDrawOverlays(Context context) {
             return Settings.canDrawOverlays(context);
