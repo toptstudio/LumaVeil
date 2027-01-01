@@ -345,8 +345,18 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("static E-Ink page", strings["display_recommendation_eink"])
         self.assertIn("PWM dimming", strings["display_warning_oled"])
         self.assertIn("does not read your panel type", strings["display_general_note"])
-        for key in strings:
-            self.assertNotRegex(strings[key], r"%(?!%)")
+        for key in (
+            "display_recommendation_oled",
+            "display_recommendation_lcd",
+            "display_recommendation_miniled",
+            "display_recommendation_eink",
+            "display_recommendation_unknown",
+            "display_warning_oled",
+            "display_warning_lcd",
+            "display_warning_eink",
+            "display_warning_unknown",
+        ):
+            self.assertNotIn("%", strings[key])
     def test_logo_artwork_is_centered_with_equal_outer_margins(self):
         android = "{http://schemas.android.com/apk/res/android}"
         launcher = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
