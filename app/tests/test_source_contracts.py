@@ -818,7 +818,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_failed_overlay_removal_retains_attached_view_reference(self):
         source = read("src/com/luma/veil/OverlayService.java")
-        removal = source.split("privatevoidremoveFilterWindow", 1)[1].split("@OverridepublicvoidonDestroy", 1)[0]
+        removal = source.split("privatebooleanremoveFilterWindow", 1)[1].split("@OverridepublicvoidonDestroy", 1)[0]
         self.assertIn("Viewold=filterView", removal)
         self.assertNotIn("filterView=null;try", removal)
         self.assertIn("filterView=attached?old:null", removal)
