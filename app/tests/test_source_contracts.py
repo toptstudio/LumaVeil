@@ -54,6 +54,32 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("assets/dexopt/baseline.prof", build)
         self.assertIn("assets/dexopt/baseline.profm", build)
 
+    def test_activity_reuses_one_settings_snapshot_for_rendering(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("private FilterSettings readCurrentSettings()", activity)
+        self.assertIn("loadControls(settings)", activity)
+        self.assertIn("refreshStatus(settings)", activity)
+        self.assertNotRegex(activity, r"refreshStatus\(\)")
+
+    def test_service_does_not_recreate_foreground_notification_or_broadcast_redundantly(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("if (foregroundStarted)", service)
+        self.assertIn("lastPublishedRunning == running", service)
+        self.assertIn("lastPublishedPermission == permission", service)
+        self.assertIn("publishState(FilterSettings settings)", service)
+
+    def test_service_stops_using_cached_settings_snapshot(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("settings = settings.withEnabled(false)", service)
+        self.assertIn("settings.save(this)", service)
+
+    def test_activity_uses_transparent_edge_to_edge_bars(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("window.setDecorFitsSystemWindows(false)", activity)
+        self.assertIn("window.setStatusBarColor(Color.TRANSPARENT)", activity)
+        self.assertIn("window.setNavigationBarColor(Color.TRANSPARENT)", activity)
+        self.assertIn("window.setNavigationBarContrastEnforced(false)", activity)
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
