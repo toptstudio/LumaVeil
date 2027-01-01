@@ -237,7 +237,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("PWM", strings["guide_lcd_detail"])
         self.assertIn("not a medical treatment", strings["guide_safety_detail"])
         self.assertIn("small, indirect room light", strings["guide_night_detail"])
-        self.assertIn("not guaranteed battery savings", strings["guide_lcd_detail"])
+        self.assertIn("does not guarantee battery savings", strings["guide_lcd_detail"])
         self.assertIn("not a medical treatment", strings["guide_safety_detail"])
 
     def test_hex_keyboard_done_action_validates_and_closes_ime(self):
