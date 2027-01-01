@@ -23,9 +23,9 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. D8 converts the Java interaction and service code to DEX; a build-time DEX verifier checks headers and checksums. DEX entries use standard DEFLATE compression and Zopfli recompresses the APK package. Only resources referenced by the app remain in the resource table, including the XML screen layout, static text, colors, drawable shapes, app icon and notification strings; `resources.arsc` is kept uncompressed and aligned before signing. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
+The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Builds use an isolated `.build/work/` copy. The XML/resource optimizer minifies XML and prunes unreachable resources without rewriting Java source. Pinned R8 9.5.32 performs whole-program shrinking, optimization, obfuscation and DEX generation with narrow Android component keep rules; a DEX verifier checks headers and checksums. DEX entries use standard DEFLATE compression and Zopfli recompresses the APK package. Only resources referenced by the app remain in the resource table, including the XML screen layout, static text, colors, drawable shapes, app icon and notification strings; `resources.arsc` is kept uncompressed and aligned before signing. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
 
-See [app/BUILD.md](app/BUILD.md) for local build instructions. Python 3 is required by the source/resource minifier.
+See [app/BUILD.md](app/BUILD.md) for local build instructions. Python 3 is required by the XML/resource optimizer.
 
 ## GitHub Actions and signing
 
@@ -50,7 +50,7 @@ The overlay applies one user-selected tint to the screen. It does not identify i
 
 The main screen is inflated from `app/res/layout/activity_main.xml`. Static text, colors and drawable shapes are maintained in Android resources, while Java binds the controls and handles their behavior. Runtime settings remain in the single JSON state file.
 
-The APK uses standard DEFLATE compression for DEX entries, then Zopfli recompresses the package. `resources.arsc` is restored uncompressed and ZIP alignment is verified before signing. Build-time minification occurs only under `app/.build/work`; checked-in Java/XML stays readable. The R8 mapping is saved under `app/.build/reports/` for retracing and Baseline Profile conversion.
+The APK uses standard DEFLATE compression for DEX entries, then Zopfli recompresses the package. `resources.arsc` is restored uncompressed and ZIP alignment is verified before signing. XML/resource optimization occurs only under `app/.build/work`; checked-in Java source remains readable. The R8 mapping is saved under `app/.build/reports/` for retracing and Baseline Profile conversion.
 
 
 ## Resource and state separation
