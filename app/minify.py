@@ -5,6 +5,14 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
+RESOURCE_REF = re.compile(
+    r"[@?]\+?(?:(?P<pkg>[A-Za-z0-9_.]+):)?"
+    r"(?P<type>[A-Za-z_][A-Za-z0-9_]*)/(?P<name>[A-Za-z_][A-Za-z0-9_.]*)"
+)
+JAVA_RESOURCE_REF = re.compile(
+    r"\bR\.(?P<type>[A-Za-z_]\w*)\.(?P<name>[A-Za-z_]\w*)\b"
+)
+
 def namespaces(source):
  for prefix,uri in re.findall(r"\bxmlns(?::([A-Za-z_][\w.-]*))?\s*=\s*['\"]([^'\"]+)['\"]",source):
   ET.register_namespace(prefix or "",uri)
