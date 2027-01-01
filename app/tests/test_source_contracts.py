@@ -762,8 +762,10 @@ class AndroidSourceContracts(unittest.TestCase):
         recovery = source.split("privatevoidscheduleRecovery", 1)[1].split("privatevoidcancelRecovery", 1)[0]
         self.assertNotIn("withEnabled(false)", recovery)
         start = source.split("publicintonStartCommand", 1)[1].split("privateFilterSettingssyncOverlayPermission", 1)[0]
-        self.assertIn("returnSTART_STICKY", start)
-        self.assertNotIn("returnSTART_NOT_STICKY", start)
+        recovery_start = start.split("try{startAsForeground", 1)[1]
+        self.assertIn("returnSTART_STICKY", recovery_start)
+        self.assertNotIn("returnSTART_NOT_STICKY", recovery_start)
+        self.assertIn("returnSTART_NOT_STICKY", start.split("try{startAsForeground", 1)[0])
 
     def test_screen_state_reconciliation_uses_power_keyguard_and_system_events(self):
         source = read("src/com/luma/veil/OverlayService.java")
