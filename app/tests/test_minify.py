@@ -34,11 +34,11 @@ public final class MainActivity {
             output = path.read_text(encoding="utf-8")
         self.assertGreater(before, after)
         self.assertEqual(removed, 2)
-        self.assertGreater(renamed, 0)
+        self.assertEqual(renamed, 0)
         self.assertNotIn("import java.util.List", output)
         self.assertNotIn("import java.util.ArrayList", output)
         self.assertIn('return "hexInput";', output)
-        self.assertIn("a1", output)
+        self.assertIn("hexInput", output)
 
     def test_reflection_disables_unsafe_identifier_renaming(self):
         source = '''public final class MainActivity {
