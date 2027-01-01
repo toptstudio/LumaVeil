@@ -758,6 +758,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS", activity)
         self.assertIn("Settings.EXTRA_CHANNEL_ID", activity)
         self.assertIn("Settings.EXTRA_CHANNEL_FILTER_LIST", activity)
+        self.assertIn("putStringArrayListExtra(Settings.EXTRA_CHANNEL_FILTER_LIST,channelFilters)", activity)
+        self.assertNotIn("newString[]{NotificationChannel.EDIT_LOCKED_DEVICE}", activity)
         self.assertIn("NotificationChannel.EDIT_LOCKED_DEVICE", activity)
         self.assertIn("updateLockScreenNotificationStatus()", activity)
         self.assertIn("channel.getLockscreenVisibility()", activity)
