@@ -148,6 +148,7 @@ java -Xmx1024m -cp "$D8_JAR" com.android.tools.r8.D8 \
 
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
 [[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "D8 did not produce DEX output."
+python3 "$PROJECT_DIR/verify_dex.py" "${DEX_FILES[@]}"
 
 printf '[5/6] Package and ultra-compress APK\n'
 UNSIGNED_APK="$BIN_DIR/$APK_NAME-unsigned.apk"

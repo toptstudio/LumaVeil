@@ -1,5 +1,6 @@
 package com.luma.veil;
 
+import android.app.AppOpsManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -13,7 +14,10 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -22,12 +26,20 @@ public final class OverlayService extends Service {
     public static final String ACTION_APPLY = "com.luma.veil.action.APPLY";
     public static final String ACTION_REFRESH = "com.luma.veil.action.REFRESH";
     public static final String ACTION_STOP = "com.luma.veil.action.STOP";
+    public static final String ACTION_STATE_CHANGED = "com.luma.veil.action.STATE_CHANGED";
+    public static final String EXTRA_RUNNING = "R";
+    public static final String EXTRA_OVERLAY_PERMISSION = "OP";
 
+    private static final String TAG = "LumaVeil";
     private static final int NOTIFICATION_ID = 41;
 
     private WindowManager windowManager;
+    private AppOpsManager appOpsManager;
     private View filterView;
     private boolean receiverRegistered;
+    private boolean appOpsWatcherRegistered;
+    private boolean serviceDestroyed;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private final BroadcastReceiver configurationReceiver = new BroadcastReceiver() {
         @Override
@@ -36,10 +48,19 @@ public final class OverlayService extends Service {
         }
     };
 
+    private final AppOpsManager.OnOpChangedListener overlayPermissionListener =
+        (operation, packageName) -> {
+            if (packageName != null && !getPackageName().equals(packageName)) {
+                return;
+            }
+            mainHandler.post(this::handleOverlayPermissionChanged);
+        };
+
     @Override
     public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+
         IntentFilter filter = new IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(configurationReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -47,6 +68,20 @@ public final class OverlayService extends Service {
             registerReceiver(configurationReceiver, filter);
         }
         receiverRegistered = true;
+
+        appOpsManager = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+        if (appOpsManager != null) {
+            try {
+                appOpsManager.startWatchingMode(
+                    AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW,
+                    getPackageName(),
+                    overlayPermissionListener
+                );
+                appOpsWatcherRegistered = true;
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Overlay permission watcher could not be registered.", error);
+            }
+        }
     }
 
     @Override
@@ -54,46 +89,79 @@ public final class OverlayService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             FilterSettings.setEnabled(this, false);
-            stopSelf();
+            removeFilterWindow();
+            publishState();
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
 
-        if (!hasOverlayPermission()) {
-            FilterSettings.setEnabled(this, false);
-            stopSelf();
+        if (!syncOverlayPermission()) {
+            removeFilterWindow();
+            publishState();
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
 
         if (ACTION_APPLY.equals(action)) {
             FilterSettings.setEnabled(this, true);
         } else if (!FilterSettings.load(this).enabled) {
-            stopSelf();
+            removeFilterWindow();
+            publishState();
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
 
-        startAsForeground();
-        refreshWindows();
-        return START_STICKY;
+        try {
+            startAsForeground();
+            if (!refreshWindows()) {
+                stopSelf(startId);
+                return START_NOT_STICKY;
+            }
+            Log.i(TAG, "Foreground filter service is running.");
+            return START_STICKY;
+        } catch (RuntimeException error) {
+            stopAfterFailure("Unable to start or attach the screen filter.", error);
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
     }
 
-    private boolean hasOverlayPermission() {
+    private boolean syncOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
         FilterSettings.setOverlayPermission(this, granted);
-        if (!granted) {
-            FilterSettings.setEnabled(this, false);
-        }
         return granted;
     }
 
-    private int overlayWindowType() {
-        return OverlayCompat.windowType();
+    private void handleOverlayPermissionChanged() {
+        if (serviceDestroyed) {
+            return;
+        }
+        try {
+            boolean granted = syncOverlayPermission();
+            if (!granted) {
+                Log.w(TAG, "Overlay permission was revoked; setting R=0 and stopping the filter.");
+                removeFilterWindow();
+                publishState();
+                stopSelf();
+                return;
+            }
+
+            if (FilterSettings.load(this).enabled) {
+                refreshWindows();
+            } else {
+                publishState();
+            }
+        } catch (RuntimeException error) {
+            stopAfterFailure("Unable to reconcile overlay permission state.", error);
+        }
     }
 
     private void startAsForeground() {
         String channelId = "lumaveil_filter";
         Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            NotificationManager manager =
+                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             NotificationChannel channel = new NotificationChannel(
                 channelId,
                 "LumaVeil screen filter",
@@ -140,19 +208,33 @@ public final class OverlayService extends Service {
         }
     }
 
-    private void refreshWindows() {
-        boolean hasPermission = hasOverlayPermission();
-        FilterSettings settings = FilterSettings.load(this);
-        if (!settings.enabled || !hasPermission) {
+    private boolean refreshWindows() {
+        if (!syncOverlayPermission()) {
             removeFilterWindow();
+            publishState();
             stopSelf();
-            return;
+            return false;
         }
 
-        if (settings.opacityPercent == 0) {
+        FilterSettings settings = FilterSettings.load(this);
+        if (!settings.enabled) {
             removeFilterWindow();
-        } else {
-            showOrUpdateFilter(settings);
+            publishState();
+            stopSelf();
+            return false;
+        }
+
+        try {
+            if (settings.opacityPercent == 0) {
+                removeFilterWindow();
+            } else {
+                showOrUpdateFilter(settings);
+            }
+            publishState();
+            return true;
+        } catch (RuntimeException error) {
+            stopAfterFailure("The screen filter overlay could not be updated.", error);
+            return false;
         }
     }
 
@@ -175,7 +257,7 @@ public final class OverlayService extends Service {
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
-                overlayWindowType(),
+                OverlayCompat.windowType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -190,19 +272,46 @@ public final class OverlayService extends Service {
         }
     }
 
+    private void stopAfterFailure(String message, RuntimeException error) {
+        Log.e(TAG, message, error);
+        removeFilterWindow();
+        FilterSettings.setEnabled(this, false);
+        publishState();
+        stopSelf();
+    }
+
+    private void publishState() {
+        FilterSettings settings = FilterSettings.load(this);
+        Intent changed = new Intent(ACTION_STATE_CHANGED);
+        changed.setPackage(getPackageName());
+        changed.putExtra(EXTRA_RUNNING, settings.enabled ? 1 : 0);
+        changed.putExtra(EXTRA_OVERLAY_PERMISSION, settings.overlayPermissionGranted ? 1 : 0);
+        sendBroadcast(changed);
+    }
+
     private void removeFilterWindow() {
         if (filterView == null) {
             return;
         }
         try {
             windowManager.removeView(filterView);
-        } catch (IllegalArgumentException ignored) {
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Filter window was already removed.", error);
         }
         filterView = null;
     }
 
     @Override
     public void onDestroy() {
+        serviceDestroyed = true;
+
+        FilterSettings settings = FilterSettings.load(this);
+        if (settings.enabled) {
+            Log.w(TAG, "Service ended while R=1; correcting persisted state to R=0.");
+            FilterSettings.setEnabled(this, false);
+            publishState();
+        }
+
         removeFilterWindow();
         if (receiverRegistered) {
             try {
@@ -210,6 +319,10 @@ public final class OverlayService extends Service {
             } catch (IllegalArgumentException ignored) {
             }
             receiverRegistered = false;
+        }
+        if (appOpsWatcherRegistered && appOpsManager != null) {
+            appOpsManager.stopWatchingMode(overlayPermissionListener);
+            appOpsWatcherRegistered = false;
         }
         if (Build.VERSION.SDK_INT >= 24) {
             stopForeground(STOP_FOREGROUND_REMOVE);

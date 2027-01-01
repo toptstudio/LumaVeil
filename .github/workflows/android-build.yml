@@ -162,9 +162,11 @@ jobs:
           set -Eeuo pipefail
           bash -n app/build.sh
           bash -n app/gen-debug-key.sh
+          python3 app/verify_dex.py --help >/dev/null
 
           test -s app/AndroidManifest.xml
-                    test -s app/build.sh
+          test -s app/build.sh
+          test -s app/verify_dex.py
           test -d app/src
           test -d app/res
 

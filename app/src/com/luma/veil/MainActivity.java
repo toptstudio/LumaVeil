@@ -2,7 +2,10 @@ package com.luma.veil;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -17,6 +20,7 @@ import android.text.InputFilter;
 import android.text.Spanned;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -28,6 +32,8 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.File;
 
 
 
@@ -43,6 +49,7 @@ public final class MainActivity extends Activity {
     private static final int AT = 0xFF211B14;
     private static final int AB = 0xFFF3D09D;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 1001;
+    private static final String TAG = "LumaVeil";
 
     private EditText hexInput;
     private SeekBar opacitySeekBar;
@@ -53,12 +60,26 @@ public final class MainActivity extends Activity {
     private LinearLayout permissionCard;
     private boolean suppressControlEvents;
     private String pendingFilterHex;
+    private boolean stateReceiverRegistered;
+
+    private final BroadcastReceiver serviceStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (OverlayService.ACTION_STATE_CHANGED.equals(intent.getAction())) {
+                Log.i(
+                    TAG,
+                    "Service broadcast: R=" + intent.getIntExtra(OverlayService.EXTRA_RUNNING, 0)
+                        + ", OP=" + intent.getIntExtra(OverlayService.EXTRA_OVERLAY_PERMISSION, 0)
+                );
+                refreshUiFromSettings();
+            }
+        }
+    };
 
     private boolean hasOverlayPermission() {
         boolean granted = OverlayCompat.hasPermission(this);
         FilterSettings.setOverlayPermission(this, granted);
         if (!granted) {
-            FilterSettings.setEnabled(this, false);
             stopService(new Intent(this, OverlayService.class));
         }
         return granted;
@@ -89,14 +110,134 @@ public final class MainActivity extends Activity {
         buildScreen();
         loadControls();
         refreshStatus();
+        logStorageSnapshot();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (statusTitle != null) {
-            refreshStatus();
+        registerStateReceiver();
+        reconcileStateOnResume();
+    }
+
+    @Override
+    protected void onPause() {
+        unregisterStateReceiver();
+        super.onPause();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        refreshUiFromSettings();
+    }
+
+    private void registerStateReceiver() {
+        if (stateReceiverRegistered) {
+            return;
         }
+        IntentFilter filter = new IntentFilter(OverlayService.ACTION_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(serviceStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(serviceStateReceiver, filter);
+        }
+        stateReceiverRegistered = true;
+    }
+
+    private void unregisterStateReceiver() {
+        if (!stateReceiverRegistered) {
+            return;
+        }
+        try {
+            unregisterReceiver(serviceStateReceiver);
+        } catch (IllegalArgumentException ignored) {
+        }
+        stateReceiverRegistered = false;
+    }
+
+    private void reconcileStateOnResume() {
+        boolean granted = OverlayCompat.hasPermission(this);
+        FilterSettings.setOverlayPermission(this, granted);
+        if (!granted) {
+            stopService(new Intent(this, OverlayService.class));
+        } else if (FilterSettings.load(this).enabled) {
+            try {
+                startOverlayService(OverlayService.ACTION_REFRESH);
+            } catch (RuntimeException error) {
+                Log.e(TAG, "Unable to restore the running filter service.", error);
+                FilterSettings.setEnabled(this, false);
+            }
+        }
+        refreshUiFromSettings();
+        logStorageSnapshot();
+    }
+
+    private void refreshUiFromSettings() {
+        if (statusTitle == null) {
+            return;
+        }
+        loadControls();
+        refreshStatus();
+    }
+
+    private void logStorageSnapshot() {
+        File settings = new File(getFilesDir(), "luma-veil.json");
+        File dataDir = getFilesDir().getParentFile();
+        File cache = dataDir == null ? null : new File(dataDir, "cache");
+        File codeCache = Build.VERSION.SDK_INT >= 21 && dataDir != null
+            ? new File(dataDir, "code_cache")
+            : null;
+        Log.i(
+            TAG,
+            "Storage snapshot: settings=" + settings.length() + "B at " + settings.getAbsolutePath()
+                + "; cacheDir=" + directorySize(cache) + "B [" + directorySummary(cache) + "]"
+                + "; codeCacheDir=" + directorySize(codeCache) + "B [" + directorySummary(codeCache) + "]"
+        );
+    }
+
+    private static long directorySize(File directory) {
+        if (directory == null || !directory.exists()) {
+            return 0L;
+        }
+        if (directory.isFile()) {
+            return directory.length();
+        }
+        File[] children = directory.listFiles();
+        if (children == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (File child : children) {
+            total += directorySize(child);
+        }
+        return total;
+    }
+
+    private static String directorySummary(File directory) {
+        if (directory == null || !directory.exists()) {
+            return "unavailable";
+        }
+        File[] children = directory.listFiles();
+        if (children == null || children.length == 0) {
+            return "empty";
+        }
+        StringBuilder summary = new StringBuilder();
+        int count = Math.min(children.length, 8);
+        for (int i = 0; i < count; i++) {
+            if (summary.length() > 0) {
+                summary.append(", ");
+            }
+            summary.append(children[i].getName())
+                .append("=")
+                .append(directorySize(children[i]))
+                .append("B");
+        }
+        if (children.length > count) {
+            summary.append(", +").append(children.length - count).append(" more");
+        }
+        return summary.toString();
     }
 
     private void buildScreen() {
@@ -377,12 +518,19 @@ public final class MainActivity extends Activity {
         new FilterSettings(
             normalized,
             opacitySeekBar.getProgress(),
-            true,
+            false,
             true
         ).save(this);
-        startOverlayService(OverlayService.ACTION_APPLY);
-        refreshStatus();
-        Toast.makeText(this, "LumaVeil is on.", Toast.LENGTH_SHORT).show();
+        try {
+            startOverlayService(OverlayService.ACTION_APPLY);
+            refreshUiFromSettings();
+            Toast.makeText(this, "LumaVeil is starting.", Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "Unable to request the foreground filter service.", error);
+            FilterSettings.setEnabled(this, false);
+            refreshUiFromSettings();
+            Toast.makeText(this, "LumaVeil could not start. Check overlay access.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -488,8 +636,8 @@ public final class MainActivity extends Activity {
         }
 
         if (!hasPermission) {
-            statusTitle.setText("Display access needed");
-            statusDetail.setText("Allow display over other apps to use the screen tint.");
+            statusTitle.setText("Filter is off");
+            statusDetail.setText("Display access is unavailable. Allow display access to start the filter again.");
         } else if (!settings.enabled) {
             statusTitle.setText("Filter is off");
             statusDetail.setText("Choose a color and intensity, then turn the filter on.");

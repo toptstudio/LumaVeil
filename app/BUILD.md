@@ -13,6 +13,7 @@ app/
 ├── NOTICE.md
 ├── build.sh
 ├── minify.py
+├── verify_dex.py
 ├── gen-debug-key.sh
 ├── res/
 ├── src/
@@ -37,7 +38,7 @@ cd app
 bash build.sh
 ```
 
-Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode without whole-program shrinking or ProGuard rules. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation.
+Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode without whole-program shrinking or ProGuard rules. The build-time `verify_dex.py` checker validates each DEX file's magic, header, file size, endian marker, SHA-1 signature and Adler-32 checksum before packaging. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. The APK is recompressed with Zopfli through `advzip -4` (15 iterations by default), then `resources.arsc` is restored as an uncompressed ZIP entry and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation. Runtime settings are stored in `filesDir/luma-veil.json`; the app does not write to `cacheDir` or use a local database or SharedPreferences.
 
 ## Stable testing signing
 

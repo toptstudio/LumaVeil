@@ -8,7 +8,14 @@ LumaVeil is a tiny native Android screen-comfort app with a transparent display 
 - Transparent, non-touchable overlay shown over other apps after the user grants Android display-over-other-apps access.
 - Custom six-digit HEX tint and adjustable filter strength.
 - Foreground service with a persistent running notification and a stop action; the service keeps the filter active when the app is in the background.
-- Local-only settings storage; the app does not capture or upload screen content.
+- Local-only JSON settings in `filesDir/luma-veil.json`; no database, SharedPreferences or app-written runtime cache files.
+- Permission-loss reconciliation keeps JSON `R=0` when overlay access is unavailable and updates the open main screen when the foreground service stops.
+
+## Runtime storage
+
+LumaVeil stores its small settings document at `filesDir/luma-veil.json`. It does not write app data into `cacheDir`. Android may still create its own ART/Dalvik optimized-code artifacts for installed DEX files; those are managed by Android, not by LumaVeil's Java code. Build outputs are separate and live in `app/.build/`, `app/bin/` and the project toolchain directory.
+
+The app logs read-only sizes and entry names for `filesDir`, `cacheDir` and `codeCacheDir` under the `LumaVeil` Logcat tag. This helps distinguish the JSON settings file from Android-managed runtime code caches.
 
 ## Night-reading guidance
 
@@ -16,7 +23,7 @@ A black overlay lowers the apparent luminance of on-screen pixels. A warm HEX ti
 
 ## Build and size
 
-The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. R8 performs release code shrinking, optimization, obfuscation and debug-log removal; AAPT2 compacts the live resource set; Zopfli recompresses APK entries. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
+The Android project lives directly in [app/](app/). It uses a standalone Java build pipeline without Gradle or third-party UI libraries and supports Android API 19 and newer. Its build-time minifier compacts Java/XML source, removes unused imports and unreferenced resources, and shortens safe private identifiers while preserving Android/public entry points. D8 converts compiled Java classes to DEX without R8 shrinking or ProGuard rules; a build-time DEX verifier checks headers and checksums; AAPT2 compacts the live resource set; Zopfli recompresses APK entries. The build keeps `resources.arsc` uncompressed and aligned as Android requires. Java compilation omits local-variable debug metadata. GitHub Actions signs with the stable repository-root `debug.keystore` and keeps v1 signing enabled for Android 4.4.
 
 See [app/BUILD.md](app/BUILD.md) for local build instructions. Python 3 is required by the source/resource minifier.
 
