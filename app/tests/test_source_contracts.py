@@ -143,7 +143,8 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_color_preview_tracks_intensity_while_dragging(self):
         activity = read("src/com/luma/veil/MainActivity.java")
-        self.assertIn("updateColorPreview(selectedHex, progress)", activity)
+        self.assertIn("updateColorPreviewOpacity(progress)", activity)
+        self.assertNotIn("updateColorPreview(selectedHex, progress)", activity)
         self.assertIn("updateColorPreview(StringhexColor,intopacityPercent)", activity)
 
     def test_color_picker_has_preview_presets_and_associated_label(self):
