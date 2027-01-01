@@ -99,15 +99,19 @@ public final class FilterSettings {
     public void save(Context context) {
         AtomicFile file = settingsFile(context);
         FileOutputStream output = null;
-        String json = "{"H":"" + hexColor
-            + "","O":" + opacityPercent
-            + ","OP":" + (overlayPermissionGranted ? 1 : 0)
-            + ","R":" + (enabled ? 1 : 0) + "}";
 
         try {
+            JSONObject json = new JSONObject();
+            json.put(H, hexColor);
+            json.put(O, opacityPercent);
+            json.put(OP, overlayPermissionGranted ? 1 : 0);
+            json.put(R, enabled ? 1 : 0);
+
             output = file.startWrite();
-            output.write(json.getBytes("UTF-8"));
+            output.write(json.toString().getBytes("UTF-8"));
             file.finishWrite(output);
+            output = null;
+
             File settingsPath = new File(context.getFilesDir(), FN);
             Log.i(
                 TAG,
@@ -115,7 +119,7 @@ public final class FilterSettings {
                     + ", OP=" + (overlayPermissionGranted ? 1 : 0)
                     + ", bytes=" + settingsPath.length()
             );
-        } catch (IOException error) {
+        } catch (Exception error) {
             Log.e(TAG, "Unable to save JSON settings.", error);
             if (output != null) {
                 file.failWrite(output);
