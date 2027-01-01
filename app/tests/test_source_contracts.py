@@ -713,7 +713,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Notification.VISIBILITY_SECRET", activity)
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
-        self.assertIn("channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        self.assertNotIn("channel.setLockscreenVisibility", service)
         self.assertIn("Notification.FOREGROUND_SERVICE_IMMEDIATE", service)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
