@@ -12,7 +12,7 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - Panel-specific guidance covering pixel emission, LCD backlights, PWM and low-brightness limitations.
 - Dark-room recommendation with an optional `#000000` tint and gradual strength adjustment.
 - One-tap Quick Settings tile and lock-screen notification action to pause the filter before games.
-- Optional Volume Up/Down long-press safety shortcut, enabled explicitly through Android Accessibility settings and active only while unlocked.
+- Optional Volume Up/Down long-press safety shortcut, enabled explicitly through Android Accessibility settings and available while the screen is on, including at the lock screen.
 - Automatic overlay suppression while the device lock screen is showing.
 
 ## Built-in filter limit
@@ -26,5 +26,6 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - **Notifications (`POST_NOTIFICATIONS`, Android 13+):** Required by LumaVeil's start flow so the running filter can provide its ongoing notification and quick **Turn off** action. On older Android versions, app notifications must still be enabled.
 - **Foreground service (`FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`):** Declared for the user-started filter service and its ongoing notification. These are Android manifest permissions, not extra runtime prompts.
 - **Quick Settings tile (`BIND_QUICK_SETTINGS_TILE`):** Android protects the tile service with this system binding permission. The user adds the LumaVeil tile from the Quick Settings edit screen; no separate permission prompt is required.
+- **Optional Accessibility service (`BIND_ACCESSIBILITY_SERVICE`):** Required only for the Volume Up/Down hold shortcut. Android requires the user to enable LumaVeil in Accessibility settings after reading the in-app disclosure; an app cannot grant this access through a normal runtime permission dialog. The service listens for volume-key events only and does not read screen content.
 
 Lock-screen notification display and actions remain subject to the phone's lock-screen notification settings and privacy controls.
