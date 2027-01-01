@@ -1,0 +1,20 @@
+# Android-instantiated entry points must retain their class and lifecycle method names.
+-keep,allowoptimization class com.luma.veil.MainActivity {
+    public <init>();
+    protected void onCreate(android.os.Bundle);
+    protected void onResume();
+    protected void onPause();
+    protected void onNewIntent(android.content.Intent);
+    public void onRequestPermissionsResult(int, java.lang.String[], int[]);
+}
+
+-keep,allowoptimization class com.luma.veil.OverlayService {
+    public <init>();
+    public void onCreate();
+    public int onStartCommand(android.content.Intent, int, int);
+    public void onDestroy();
+    public android.os.IBinder onBind(android.content.Intent);
+}
+
+# Keep runtime annotation metadata needed by framework/tooling inspection.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
