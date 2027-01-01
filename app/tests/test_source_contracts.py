@@ -414,6 +414,56 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("24,41", app_paths["orb"])
         self.assertTrue(app_paths["veil"].startswith("M10,24"))
 
+
+    def test_home_current_settings_shows_strength_then_hex_on_separate_lines(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        self.assertIn("@+id/current_filter_summary", ids)
+        self.assertIn("@+id/current_filter_color", ids)
+        nodes = list(layout.iter())
+        strength_index = next(i for i, node in enumerate(nodes)
+                              if node.attrib.get(android + "id") == "@+id/current_filter_summary")
+        color_index = next(i for i, node in enumerate(nodes)
+                           if node.attrib.get(android + "id") == "@+id/current_filter_color")
+        self.assertLess(strength_index, color_index)
+        self.assertEqual(strings["home_filter_summary"], "%1$d%% strength")
+        self.assertEqual(strings["home_filter_summary_default"], "38% strength")
+        self.assertEqual(strings["home_filter_color_default"], "000000")
+        self.assertNotIn("·", strings["home_filter_summary"])
+        self.assertLess(strings["home_settings_hint"].index("Display guide."),
+                        strings["home_settings_hint"].index("Settings."))
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("getString(R.string.home_filter_summary,settings.opacityPercent)", activity)
+        self.assertIn("filterColor.setText(settings.hexColor)", activity)
+
+    def test_missing_display_access_replaces_status_block_and_moves_header_up(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        for view_id in ("@+id/home_status_heading", "@+id/status_title",
+                        "@+id/status_detail", "@+id/permission_card",
+                        "@+id/permission_action_button", "@+id/filter_action_button",
+                        "@+id/main_content"):
+            self.assertIn(view_id, ids)
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("permissionCard.setVisibility(hasPermission?View.GONE:View.VISIBLE)", activity)
+        self.assertIn("statusHeading.setVisibility(hasPermission?View.VISIBLE:View.GONE)", activity)
+        self.assertIn("statusTitle.setVisibility(hasPermission?View.VISIBLE:View.GONE)", activity)
+        self.assertIn("statusDetail.setVisibility(hasPermission?View.VISIBLE:View.GONE)", activity)
+        self.assertIn("filterActionButton.setVisibility(hasPermission?View.VISIBLE:View.GONE)", activity)
+        self.assertIn("mainContent.setPadding(mainContent.getPaddingLeft(),dp(hasPermission?24:12)", activity)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertEqual(strings["permission_title"], "Display access required")
+        self.assertEqual(strings["permission_detail"],
+                         "Allow LumaVeil to appear over other apps to apply the screen filter.")
+        self.assertEqual(strings["permission_action"], "Allow display access")
+        self.assertEqual(strings["status_permission_missing"],
+                         "Display access is unavailable. Allow access to start the filter again.")
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
