@@ -211,6 +211,52 @@ class AndroidSourceContracts(unittest.TestCase):
                 if path.suffix == ".xml":
                     ET.parse(path)
 
+    def test_color_preview_reuses_cached_drawable_and_color_while_dragging(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertIn("colorPreviewDrawable=(GradientDrawable)colorPreview.getBackground().mutate()", activity)
+        self.assertIn("privateintpreviewBaseColor=Color.BLACK", activity)
+        self.assertIn("updateColorPreviewOpacity(progress)", activity)
+        self.assertIn("colorPreviewDrawable.setColor(Color.argb(", activity)
+        listener = activity.split(
+            "onProgressChanged(SeekBarseekBar,intprogress,booleanfromUser)", 1
+        )[1].split("onStartTrackingTouch", 1)[0]
+        self.assertNotIn("FilterSettings.parseHex", listener)
+        self.assertNotIn("currentHexColor()", listener)
+
+    def test_primary_action_precedes_settings_and_uses_clear_touch_targets(self):
+        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        content = list(layout)[0]
+        children = list(content)
+        action_index = next(
+            index for index, child in enumerate(children)
+            if child.attrib.get("{http://schemas.android.com/apk/res/android}id")
+            == "@+id/filter_action_button"
+        )
+        settings_index = next(
+            index for index, child in enumerate(children)
+            if any(
+                node.attrib.get("{http://schemas.android.com/apk/res/android}text")
+                == "@string/section_filter_settings"
+                for node in child.iter()
+            )
+        )
+        self.assertLess(action_index, settings_index)
+        action = children[action_index]
+        self.assertEqual(
+            action.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"),
+            "52dp",
+        )
+        for preset in ("preset_warm", "preset_amber", "preset_rose"):
+            button = next(
+                node for node in content.iter()
+                if node.attrib.get("{http://schemas.android.com/apk/res/android}id")
+                == "@+id/" + preset
+            )
+            self.assertEqual(
+                button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight"),
+                "48dp",
+            )
+
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
             content = path.read_text(encoding="utf-8")
