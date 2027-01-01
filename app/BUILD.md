@@ -38,7 +38,7 @@ cd app
 bash build.sh
 ```
 
-Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode without whole-program shrinking or ProGuard rules. The build-time `verify_dex.py` checker validates each DEX file's magic, header, file size, endian marker, SHA-1 signature and Adler-32 checksum before packaging. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. Resource APK entries are recompressed with Zopfli through `advzip -4` (15 iterations by default). DEX files are then appended uncompressed, `resources.arsc` is restored as an uncompressed ZIP entry, and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation. Only runtime state is stored in `filesDir/luma-veil.json` using the keys `H`, `O`, `OP` and `R`. Static UI copy and colors remain in XML resources; they are not copied into Java string literals or JSON. The app contains no Android Log calls, cache scanning or application-written cache data.
+Before compilation, `minify.py` strips Java comments and formatting, removes unused imports, shortens safe private member names, minifies XML, and prunes unreferenced resource definitions/files using references from Java, the manifest and other resources. Public APIs, Android lifecycle methods, reflection-sensitive files and XML `android:onClick` handlers are protected. `javac -g:none` omits local-variable debug metadata; D8 converts compiled Java classes to DEX in release mode. The build-time `verify_dex.py` checker validates each DEX file's magic, header, file size, endian marker, SHA-1 signature and Adler-32 checksum before packaging. AAPT2 compacts and sparsely encodes the live resource table, collapses names and shortens resource paths. Resource APK entries are recompressed with Zopfli through `advzip -4` (15 iterations by default). DEX files are DEFLATE-compressed and recompressed with Zopfli; `resources.arsc` is restored as an uncompressed ZIP entry, and `zipalign` verifies four-byte alignment before signing. This standalone `build.sh` pipeline does not use Gradle or `shrinkResources true`; resource reachability is checked before AAPT2 compilation. Only runtime state is stored in `filesDir/luma-veil.json` using the keys `H`, `O`, `OP` and `R`. Static UI copy and colors remain in XML resources; they are not copied into Java string literals or JSON. The app contains no Android Log calls, cache scanning or application-written cache data.
 
 ## Stable testing signing
 
@@ -59,11 +59,11 @@ app/bin/LumaVeil-Android.apk
 ```
 
 
-## XML interface resources and DEX packaging
+## Compact Java UI and DEX packaging
 
-The app's static screen is declared in `res/layout/activity_main.xml`. Text, colors, theme values and card/input/button shapes live in XML resources. `MainActivity.java` binds views and handles input, permission and service actions; it no longer assembles the screen hierarchy programmatically.
+The main screen is assembled directly from Android views in compact Java code, avoiding the extra layout, palette, theme and drawable XML set. XML remains for Android-required resources such as the launcher icon and notification strings.
 
-The packaging order is deliberate: the resource APK is optimized first, then DEX files are appended with ZIP method `Stored`, followed by the stored `resources.arsc`. The build checks the compression method of every DEX entry and checks four-byte ZIP alignment before signing. Stored, aligned DEX entries can be directly mapped from the APK where supported, but ART may still create verification or compiled-code artifacts according to the Android version and compilation policy.
+DEX entries use standard ZIP DEFLATE compression (and Zopfli recompression when available), while `resources.arsc` remains stored and four-byte aligned before signing. ART may still create verification or compiled-code artifacts according to the Android version and compilation policy.
 
 
 ## Compact state and quiet runtime
