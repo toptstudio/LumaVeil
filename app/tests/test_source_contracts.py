@@ -81,7 +81,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_r8_entry_points_are_kept_narrowly(self):
         rules = read("proguard-rules.pro")
-        for name in ("MainActivity", "SettingsActivity", "DisplayGuideActivity", "OverlayService", "PauseTileService"):
+        for name in ("MainActivity", "SettingsActivity", "DisplayGuideActivity", "OverlayService", "PauseTileService", "VolumeSafetyAccessibilityService"):
             self.assertIn("com.luma.veil." + name, rules)
         self.assertIn("allowoptimization", rules)
         self.assertNotIn("-keep class com.luma.veil.** { *; }", rules)
@@ -613,7 +613,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("BGMI", strings["settings_game_compatibility_detail"])
         self.assertIn("No screen-filter app can promise zero ban risk", strings["settings_game_compatibility_detail"])
         self.assertNotIn("PACKAGE_USAGE_STATS", manifest)
-        self.assertNotIn("BIND_ACCESSIBILITY_SERVICE", manifest)
+        self.assertIn("com.luma.veil.VolumeSafetyAccessibilityService", manifest)
 
 
     def test_quick_settings_tile_is_registered_and_permission_gated(self):
@@ -705,6 +705,35 @@ class AndroidSourceContracts(unittest.TestCase):
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])
         self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
+
+
+    def test_volume_key_safety_shortcut_is_opt_in_unlocked_only_and_does_not_read_screen(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        service_node = next(
+            node for node in manifest.find("application").findall("service")
+            if node.attrib.get(android + "name") == "com.luma.veil.VolumeSafetyAccessibilityService"
+        )
+        self.assertEqual(service_node.attrib.get(android + "permission"), "android.permission.BIND_ACCESSIBILITY_SERVICE")
+        self.assertEqual(service_node.attrib.get(android + "exported"), "true")
+        config = ET.parse(APP / "res/xml/volume_safety_accessibility.xml").getroot()
+        self.assertEqual(config.attrib.get(android + "canRequestFilterKeyEvents"), "true")
+        self.assertEqual(config.attrib.get(android + "canRetrieveWindowContent"), "false")
+        source = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
+        self.assertIn("KeyEvent.KEYCODE_VOLUME_UP", source)
+        self.assertIn("KeyEvent.KEYCODE_VOLUME_DOWN", source)
+        self.assertIn("handler.postDelayed(stopOnHold,HOLD_MS)", source)
+        self.assertIn("KeyguardManager", source)
+        self.assertIn("isKeyguardLocked()", source)
+        self.assertIn("OverlayCompat.stopFilter(this)", source)
+        self.assertIn("returnfalse", source)
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        self.assertIn("Settings.ACTION_ACCESSIBILITY_SETTINGS", activity)
+        self.assertIn("showVolumeShortcutDisclosure()", activity)
+        settings_layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        ids = {node.attrib.get(android + "id") for node in settings_layout.iter()}
+        self.assertIn("@+id/volume_shortcut_button", ids)
+        self.assertIn("@+id/volume_shortcut_status", ids)
 
 
 if __name__ == "__main__":

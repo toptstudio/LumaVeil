@@ -34,5 +34,13 @@
     public void onClick();
 }
 
+-keep,allowoptimization class com.luma.veil.VolumeSafetyAccessibilityService {
+    public <init>();
+    protected boolean onKeyEvent(android.view.KeyEvent);
+    public void onAccessibilityEvent(android.view.accessibility.AccessibilityEvent);
+    public void onInterrupt();
+    public void onDestroy();
+}
+
 # Keep runtime annotation metadata needed by framework/tooling inspection.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

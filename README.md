@@ -12,6 +12,7 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - Panel-specific guidance covering pixel emission, LCD backlights, PWM and low-brightness limitations.
 - Dark-room recommendation with an optional `#000000` tint and gradual strength adjustment.
 - One-tap Quick Settings tile and lock-screen notification action to pause the filter before games.
+- Optional Volume Up/Down long-press safety shortcut, enabled explicitly through Android Accessibility settings and active only while unlocked.
 - Automatic overlay suppression while the device lock screen is showing.
 
 ## Built-in filter limit
