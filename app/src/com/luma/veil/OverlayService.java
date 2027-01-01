@@ -26,8 +26,6 @@ public final class OverlayService extends Service {
     public static final String ACTION_REFRESH = "com.luma.veil.action.REFRESH";
     public static final String ACTION_STOP = "com.luma.veil.action.STOP";
     public static final String ACTION_STATE_CHANGED = "com.luma.veil.action.STATE_CHANGED";
-    public static final String EXTRA_RUNNING = "R";
-    public static final String EXTRA_OVERLAY_PERMISSION = "OP";
 
     private static final int NOTIFICATION_ID = 41;
 
@@ -305,8 +303,6 @@ public final class OverlayService extends Service {
 
         Intent changed = new Intent(ACTION_STATE_CHANGED);
         changed.setPackage(getPackageName());
-        changed.putExtra(EXTRA_RUNNING, running ? 1 : 0);
-        changed.putExtra(EXTRA_OVERLAY_PERMISSION, permission ? 1 : 0);
         sendBroadcast(changed);
     }
 
