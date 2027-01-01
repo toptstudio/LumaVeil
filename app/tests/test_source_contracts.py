@@ -790,7 +790,7 @@ class AndroidSourceContracts(unittest.TestCase):
         main_start = main.split("privatevoidstartFilter", 1)[1].split("privatevoidstopFilter", 1)[0]
         self.assertNotIn("withEnabled(false)", main_ensure)
         self.assertNotIn("setEnabled(this,false)", main_start)
-        self.assertIn("statusStartPending", main)
+        self.assertIn("R.string.status_start_pending_title", main)
         settings = read("src/com/luma/veil/SettingsActivity.java")
         settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
         self.assertNotIn("withEnabled(false)", settings_ensure)
