@@ -1,3 +1,4 @@
+import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -31,7 +32,8 @@ def contrast_ratio(foreground, background):
 
 
 def read(path):
-    return (APP / path).read_text(encoding="utf-8")
+    content = (APP / path).read_text(encoding="utf-8")
+    return re.sub(r"\\s+", "", content) if path.endswith(".java") else content
 
 
 class AndroidSourceContracts(unittest.TestCase):
@@ -39,10 +41,10 @@ class AndroidSourceContracts(unittest.TestCase):
         activity = read("src/com/luma/veil/MainActivity.java")
         layout = read("res/layout/activity_main.xml")
         self.assertIn("setContentView(R.layout.activity_main)", activity)
-        self.assertIn("InputFilter[] existingFilters = hexInput.getFilters()", activity)
+        self.assertIn("InputFilter[]existingFilters=hexInput.getFilters()", activity)
         self.assertIn("System.arraycopy(existingFilters", activity)
         self.assertIn('android:maxLength="6"', layout)
-        self.assertNotRegex(activity, r"new (?:LinearLayout|TextView|EditText|SeekBar)\s*\(")
+        self.assertNotRegex(activity, r"new(?:LinearLayout|TextView|EditText|SeekBar)\(")
 
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
         service = read("src/com/luma/veil/OverlayService.java")
@@ -56,7 +58,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_state_schema_remains_compact_and_local(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
-        self.assertIn('private static final String H = "H", O = "O", OP = "OP", R = "R"', settings)
+        self.assertIn('private static final String H="H",O="O",OP="OP",R="R"', settings)
         self.assertIn('"luma-veil.json"', settings)
         self.assertNotIn("SharedPreferences", settings)
 
@@ -67,7 +69,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("allowoptimization", rules)
         self.assertNotIn("-keep class com.luma.veil.** { *; }", rules)
 
-    def test_build_uses_r8_and_never_minifies_original_sources(self):
+    def test_build_uses_r8_and_minifies_isolated_build_copy(self):
         build = read("build.sh")
         self.assertIn("com.android.tools.r8.R8", build)
         self.assertIn('--pg-conf "$PROJECT_DIR/proguard-rules.pro"', build)
@@ -82,7 +84,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_activity_reuses_one_settings_snapshot_for_rendering(self):
         activity = read("src/com/luma/veil/MainActivity.java")
-        self.assertIn("private FilterSettings readCurrentSettings()", activity)
+        self.assertIn("privateFilterSettingsreadCurrentSettings()", activity)
         self.assertIn("loadControls(settings)", activity)
         self.assertIn("refreshStatus(settings)", activity)
         self.assertNotRegex(activity, r"refreshStatus\(\)")
@@ -108,7 +110,7 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_activity_reuses_snapshots_without_duplicate_focus_loss_saves(self):
         activity = read("src/com/luma/veil/MainActivity.java")
-        self.assertIn("private FilterSettings ensureRunningService(FilterSettings settings)", activity)
+        self.assertIn("privateFilterSettingsensureRunningService(FilterSettingssettings)", activity)
         self.assertIn("current.withOpacity(opacity)", activity)
         self.assertIn("current.withHexColor(normalized)", activity)
         self.assertNotIn("setOnFocusChangeListener", activity)
@@ -121,11 +123,11 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_activity_uses_one_initial_settings_refresh(self):
         activity = read("src/com/luma/veil/MainActivity.java")
-        on_create = activity.split("protected void onCreate", 1)[1].split(
-            "protected void onSaveInstanceState", 1
+        on_create = activity.split("protectedvoidonCreate", 1)[1].split(
+            "protectedvoidonSaveInstanceState", 1
         )[0]
-        on_resume = activity.split("protected void onResume", 1)[1].split(
-            "protected void onPause", 1
+        on_resume = activity.split("protectedvoidonResume", 1)[1].split(
+            "protectedvoidonPause", 1
         )[0]
         self.assertNotIn("refreshUiFromSettings()", on_create)
         self.assertIn("syncRunningState()", on_resume)
@@ -133,7 +135,7 @@ class AndroidSourceContracts(unittest.TestCase):
     def test_color_preview_tracks_intensity_while_dragging(self):
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("updateColorPreview(selectedHex, progress)", activity)
-        self.assertIn("updateColorPreview(String hexColor, int opacityPercent)", activity)
+        self.assertIn("updateColorPreview(StringhexColor,intopacityPercent)", activity)
 
     def test_color_picker_has_preview_presets_and_associated_label(self):
         activity = read("src/com/luma/veil/MainActivity.java")
@@ -154,9 +156,9 @@ class AndroidSourceContracts(unittest.TestCase):
     def test_edge_to_edge_insets_include_display_cutout_and_keyboard(self):
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("WindowInsets.Type.displayCutout()", activity)
-        self.assertIn("Math.max(bars.left, cutout.left)", activity)
-        self.assertIn("Math.max(bars.top, cutout.top)", activity)
-        self.assertIn("Math.max(Math.max(bars.bottom, cutout.bottom), ime.bottom)", activity)
+        self.assertIn("Math.max(bars.left,cutout.left)", activity)
+        self.assertIn("Math.max(bars.top,cutout.top)", activity)
+        self.assertIn("Math.max(Math.max(bars.bottom,cutout.bottom),ime.bottom)", activity)
 
     def test_hex_keyboard_done_action_validates_and_closes_ime(self):
         activity = read("src/com/luma/veil/MainActivity.java")
@@ -186,6 +188,19 @@ class AndroidSourceContracts(unittest.TestCase):
                     contrast_ratio(palette[foreground], palette[background]),
                     4.5,
                 )
+
+    def test_tracked_java_and_xml_sources_are_minified_with_readable_backups(self):
+        java_files = sorted((APP / "src").rglob("*.java"))
+        xml_files = [APP / "AndroidManifest.xml"] + sorted((APP / "res").rglob("*.xml"))
+        self.assertTrue(java_files)
+        self.assertTrue(xml_files)
+        for path in java_files + xml_files:
+            with self.subTest(path=path.relative_to(APP)):
+                self.assertTrue((APP / "source-original" / path.relative_to(APP)).is_file())
+                content = path.read_text(encoding="utf-8")
+                self.assertNotIn("\\n", content)
+                if path.suffix == ".xml":
+                    ET.parse(path)
 
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
