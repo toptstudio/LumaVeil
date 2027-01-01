@@ -692,7 +692,9 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intentstop=newIntent(OverlayService.ACTION_STOP)", compat)
         self.assertIn("context.sendBroadcast(stop)", compat)
         request_stop = compat.split("publicstaticvoidrequestServiceStop", 1)[1].split("publicstaticFilterSettingsstopFilter", 1)[0]
-        self.assertIn("notifyStateChanged(context)", request_stop)
+        self.assertNotIn("notifyStateChanged(context)", request_stop)
+        stop_filter = compat.split("publicstaticFilterSettingsstopFilter", 1)[1].split("publicstaticvoidnotifyStateChanged", 1)[0]
+        self.assertIn("notifyStateChanged(context)", stop_filter)
         self.assertIn("publicstaticvoidrequestServiceStop(Contextcontext)", compat)
         self.assertIn("requestServiceStop(context)", compat)
         main = read("src/com/luma/veil/MainActivity.java")
