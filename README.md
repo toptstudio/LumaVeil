@@ -2,7 +2,7 @@
 
 LumaVeil is an Android screen-comfort application with a floating screen filter, custom HEX tint, adjustable intensity, and automatic awareness of Android's system light/dark setting.
 
-The Android project lives directly in [app/](app/). This directory is the project root; there is no nested `app/app` module and no Gradle wrapper.
+The Android project lives directly in [app/](app/). This directory is the project root;
 
 ## Current implementation
 
