@@ -50,13 +50,17 @@ public final class MainActivity extends Activity {
         }
     };
 
-    private boolean hasOverlayPermission() {
+    private FilterSettings readCurrentSettings() {
         boolean granted = OverlayCompat.hasPermission(this);
-        FilterSettings.setOverlayPermission(this, granted);
+        FilterSettings settings = FilterSettings.setOverlayPermission(this, granted);
         if (!granted) {
             stopService(new Intent(this, OverlayService.class));
         }
-        return granted;
+        return settings;
+    }
+
+    private boolean hasOverlayPermission() {
+        return readCurrentSettings().overlayPermissionGranted;
     }
 
     private void applyDarkSystemBars(Window window) {
@@ -83,8 +87,7 @@ public final class MainActivity extends Activity {
         }
         applyDarkSystemBars(window);
         bindViews();
-        loadControls();
-        refreshStatus();
+        refreshUiFromSettings();
     }
 
     @Override
@@ -139,8 +142,9 @@ public final class MainActivity extends Activity {
         if (statusTitle == null) {
             return;
         }
-        loadControls();
-        refreshStatus();
+        FilterSettings settings = readCurrentSettings();
+        loadControls(settings);
+        refreshStatus(settings);
     }
 
     private void bindViews() {
@@ -225,7 +229,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                FilterSettings current = FilterSettings.load(MainActivity.this);
+                FilterSettings current = readCurrentSettings();
                 new FilterSettings(
                     current.hexColor,
                     seekBar.getProgress(),
@@ -237,17 +241,19 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void loadControls() {
-        FilterSettings settings = FilterSettings.load(this);
+    private void loadControls(FilterSettings settings) {
         suppressControlEvents = true;
-        hexInput.setText(settings.hexColor);
-        opacitySeekBar.setProgress(settings.opacityPercent);
-        opacityValue.setText(getString(R.string.opacity_value, settings.opacityPercent));
-        suppressControlEvents = false;
+        try {
+            hexInput.setText(settings.hexColor);
+            opacitySeekBar.setProgress(settings.opacityPercent);
+            opacityValue.setText(getString(R.string.opacity_value, settings.opacityPercent));
+        } finally {
+            suppressControlEvents = false;
+        }
     }
 
     private void toggleFilter() {
-        if (FilterSettings.load(this).enabled) {
+        if (readCurrentSettings().enabled) {
             stopFilter();
         } else {
             applyFilter();
@@ -323,7 +329,7 @@ public final class MainActivity extends Activity {
     private void stopFilter() {
         FilterSettings.setEnabled(this, false);
         stopService(new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_STOP));
-        refreshStatus();
+        refreshUiFromSettings();
         Toast.makeText(this, R.string.toast_filter_off, Toast.LENGTH_SHORT).show();
     }
 
@@ -332,17 +338,19 @@ public final class MainActivity extends Activity {
     }
 
     private void syncRunningState(boolean reloadControls) {
-        if (hasOverlayPermission() && FilterSettings.load(this).enabled) {
+        FilterSettings settings = readCurrentSettings();
+        if (settings.enabled) {
             try {
                 startOverlayService(OverlayService.ACTION_REFRESH);
             } catch (RuntimeException error) {
-                FilterSettings.setEnabled(this, false);
+                settings = settings.withEnabled(false);
+                settings.save(this);
             }
         }
         if (reloadControls) {
-            loadControls();
+            loadControls(settings);
         }
-        refreshStatus();
+        refreshStatus(settings);
     }
 
     private String currentHexColor() {
@@ -374,7 +382,7 @@ public final class MainActivity extends Activity {
     }
 
     private void saveSelectedColor(String normalized) {
-        FilterSettings current = FilterSettings.load(this);
+        FilterSettings current = readCurrentSettings();
         boolean changed = !normalized.equals(current.hexColor);
         if (changed) {
             new FilterSettings(
@@ -403,9 +411,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void refreshStatus() {
-        boolean hasPermission = hasOverlayPermission();
-        FilterSettings settings = FilterSettings.load(this);
+    private void refreshStatus(FilterSettings settings) {
+        boolean hasPermission = settings.overlayPermissionGranted;
         permissionCard.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
 
         boolean enabled = hasPermission && settings.enabled;
