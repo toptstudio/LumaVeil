@@ -804,6 +804,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("withEnabled(false)", main_ensure)
         self.assertNotIn("setEnabled(this,false)", main_start)
         self.assertIn("R.string.status_start_pending_title", main)
+        self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
+        self.assertIn("R.string.status_running_notification_missing", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
         self.assertIn("if(settings.enabled)serviceStartFailed=false", refresh)
         settings = read("src/com/luma/veil/SettingsActivity.java")
