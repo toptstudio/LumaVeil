@@ -23,7 +23,7 @@ GitHub Actions automatically builds and verifies the APK on pushes and pull requ
 
 ## R8
 
-The optional R8 JAR path is [app/toolchain/r8.jar](app/toolchain/README.md). The build script downloads pinned R8 8.1.56 automatically when the JAR is not present.
+The optional R8 JAR path is [app/toolchain/r8.jar](app/toolchain/README.md). The build script downloads pinned R8 8.1.56 automatically when the JAR is not present. GitHub Actions caches R8 and the Android platform JAR to avoid repeatedly downloading them.
 
 ## Current limitations
 

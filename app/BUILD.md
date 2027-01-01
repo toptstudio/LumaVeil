@@ -54,7 +54,7 @@ bash gen-debug-key.sh
 
 ## GitHub Actions
 
-The workflow at `.github/workflows/android-build.yml` builds on pushes and pull requests targeting `main`, and can also be started manually from the Actions tab. It installs Android SDK Platform 36 and Build Tools 36.0.0, runs shell checks and CodeQL Java security analysis, builds and verifies the APK, and uploads the APK as a workflow artifact.
+The workflow at `.github/workflows/android-build.yml` builds on pushes and pull requests targeting `main`, and can also be started manually from the Actions tab. It restores the cached Android platform JAR and R8 JAR, reuses Build Tools 36.0.0 already installed on current GitHub Ubuntu runners, and installs only missing SDK components. It runs shell checks and CodeQL Java security analysis, builds and verifies the APK, and uploads the APK as a workflow artifact.
 
 To retrieve a build, open the repository's **Actions** tab, open the successful **Android Build and Security Review** run, and download the `LumaVeil-Android-<commit>` artifact.
 
