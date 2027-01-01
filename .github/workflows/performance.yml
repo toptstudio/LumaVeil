@@ -1,0 +1,88 @@
+# Copyright (c) 2027 Topt Studio. All rights reserved.
+# Performance checks are separate from the lightweight production APK workflow.
+
+name: Performance and Edge-to-Edge Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [Android]
+    paths:
+      - "perf/**"
+      - "app/src/**"
+      - "app/res/**"
+      - "app/AndroidManifest.xml"
+      - "app/proguard-rules.pro"
+      - ".github/workflows/performance.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lumaveil-performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macrobenchmark:
+    name: Android ${{ matrix.android }} / API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: "15"
+            api: 35
+          - android: "16"
+            api: 36
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
+          log-accepted-android-sdk-licenses: "false"
+
+      - name: Generate profile and run macrobenchmarks
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: "-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect"
+          script: |
+            set -Eeuo pipefail
+            gradle --version
+            gradle -p perf :app:generateReleaseBaselineProfile --no-daemon --stacktrace
+            gradle -p perf :macrobenchmark:connectedCheck --no-daemon --stacktrace
+            find perf/app -path '*baselineProfiles*' -name 'baseline-prof.txt' -print
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: LumaVeil-performance-Android-${{ matrix.android }}-API-${{ matrix.api }}
+          path: |
+            perf/app/build/reports/
+            perf/macrobenchmark/build/reports/
+            perf/app/src/release/generated/baselineProfiles/
+          if-no-files-found: warn
+          retention-days: 14
