@@ -5,13 +5,13 @@ name: Android Build and Security Review
 
 on:
   push:
-    branches: [main]
+    branches: [Android]
     paths:
       - "app/**"
       - ".github/workflows/android-build.yml"
       - "README.md"
   pull_request:
-    branches: [main]
+    branches: [Android]
     paths:
       - "app/**"
       - ".github/workflows/android-build.yml"
