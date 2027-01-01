@@ -780,6 +780,15 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("||!settings.enabled", permission_guard)
         self.assertIn("returnSTART_STICKY", start.split("try{startAsForeground", 1)[1])
 
+    def test_failed_overlay_removal_retains_attached_view_reference(self):
+        source = read("src/com/luma/veil/OverlayService.java")
+        removal = source.split("privatevoidremoveFilterWindow", 1)[1].split("@OverridepublicvoidonDestroy", 1)[0]
+        self.assertIn("Viewold=filterView", removal)
+        self.assertNotIn("filterView=null;try", removal)
+        self.assertIn("filterView=attached?old:null", removal)
+        self.assertIn("retainingitsreferenceforthenextrefresh", removal)
+        self.assertIn("old.isAttachedToWindow()", removal)
+
     def test_overlay_retries_transient_failures_without_clearing_the_saved_running_flag(self):
         source = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("RECOVERY_DELAYS", source)
