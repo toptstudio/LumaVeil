@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -311,7 +310,7 @@ public final class MainActivity extends Activity {
         suppressControlEvents = true;
         hexInput.setText(settings.hexColor);
         opacitySeekBar.setProgress(settings.opacityPercent);
-        opacityValue.setText(getString(R.string.opacity_value, settings.opacityPercent));
+        opacityValue.setText(settings.opacityPercent + "%");
         suppressControlEvents = false;
     }
 

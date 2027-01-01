@@ -57,3 +57,10 @@ The project has no AndroidX, Compose, JavaScript runtime, or third-party app run
 ```text
 app/bin/LumaVeil-Android.apk
 ```
+
+
+## XML interface resources and DEX packaging
+
+The app's static screen is declared in `res/layout/activity_main.xml`. Text, colors, theme values and card/input/button shapes live in XML resources. `MainActivity.java` binds views and handles input, permission and service actions; it no longer assembles the screen hierarchy programmatically.
+
+The packaging order is deliberate: the resource APK is optimized first, then DEX files are appended with ZIP method `Stored`, followed by the stored `resources.arsc`. The build checks the compression method of every DEX entry and checks four-byte ZIP alignment before signing. Stored, aligned DEX entries can be directly mapped from the APK where supported, but ART may still create verification or compiled-code artifacts according to the Android version and compilation policy.

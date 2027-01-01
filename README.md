@@ -44,3 +44,10 @@ The `Android` branch workflow publishes or updates the public `v0.1.0-beta.1` te
 ## Current limitations
 
 The overlay applies one user-selected tint to the screen. It does not identify individual apps' visual themes, selectively recolor text/background regions, or control the hardware backlight. Those capabilities would require additional Android permissions or screen-capture processing and are not implemented. LumaVeil is intended as a user-adjustable comfort filter; it does not guarantee eye protection or improved sleep.
+
+
+## XML-driven interface and APK packaging
+
+The main screen structure is defined in `app/res/layout/activity_main.xml`; interface text is in `app/res/values/strings.xml`, colors are in `colors.xml`, and reusable panel/button shapes are XML drawables. Java remains responsible for interactions, permission checks, the overlay service and JSON settings state. These Android resources are compiled into the APK and are not separate post-install cache files.
+
+The build compresses resource entries first, then adds `classes.dex` as a stored ZIP entry and restores `resources.arsc` as stored. `zipalign` aligns uncompressed entries before APK signing. This permits direct mapping of aligned APK entries where Android supports it; it does not disable ART verification, JIT/AOT compilation or Android-managed runtime artifacts.
