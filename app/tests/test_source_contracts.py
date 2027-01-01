@@ -1,7 +1,33 @@
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
+
+
+
+def contrast_ratio(foreground, background):
+    def luminance(value):
+        channels = [
+            int(value[index:index + 2], 16) / 255
+            for index in (1, 3, 5)
+        ]
+        linear = [
+            channel / 12.92 if channel <= 0.04045
+            else ((channel + 0.055) / 1.055) ** 2.4
+            for channel in channels
+        ]
+        return (
+            0.2126 * linear[0]
+            + 0.7152 * linear[1]
+            + 0.0722 * linear[2]
+        )
+
+    lighter, darker = sorted(
+        (luminance(foreground), luminance(background)),
+        reverse=True,
+    )
+    return (lighter + 0.05) / (darker + 0.05)
 
 
 def read(path):
@@ -122,6 +148,28 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("hideSoftInputFromWindow", activity)
         self.assertIn("STATE_PENDING_FILTER_HEX", activity)
         self.assertIn("outState.putString(STATE_PENDING_FILTER_HEX", activity)
+
+    def test_small_text_color_combinations_meet_wcag_aa_contrast(self):
+        root = ET.parse(APP / "res/values/colors.xml").getroot()
+        palette = {
+            node.attrib["name"]: node.text.strip()
+            for node in root.findall("color")
+        }
+        combinations = [
+            ("hint_text", "field_background"),
+            ("text_secondary", "card_background"),
+            ("text_secondary", "screen_background"),
+            ("text_primary", "card_background"),
+            ("text_primary", "field_background"),
+            ("accent", "card_background"),
+            ("accent_text", "accent"),
+        ]
+        for foreground, background in combinations:
+            with self.subTest(foreground=foreground, background=background):
+                self.assertGreaterEqual(
+                    contrast_ratio(palette[foreground], palette[background]),
+                    4.5,
+                )
 
     def test_no_android_log_calls_in_runtime_sources(self):
         for path in (APP / "src").rglob("*.java"):
