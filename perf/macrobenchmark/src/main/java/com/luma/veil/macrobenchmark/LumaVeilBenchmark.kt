@@ -27,16 +27,11 @@ class LumaVeilBenchmark {
     private fun measureStartup(compilationMode: CompilationMode) =
         benchmarkRule.measureRepeated(
             packageName = "com.luma.veil",
-            metrics = listOf(
-                StartupTimingMetric(),
-                MemoryUsageMetric()
-            ),
+            metrics = listOf(StartupTimingMetric(), MemoryUsageMetric()),
             compilationMode = compilationMode,
             startupMode = StartupMode.COLD,
             iterations = 10,
-            setupBlock = {
-                pressHome()
-            }
+            setupBlock = { pressHome() }
         ) {
             startActivityAndWait()
         }
