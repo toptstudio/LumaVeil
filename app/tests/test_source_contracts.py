@@ -69,7 +69,8 @@ class AndroidSourceContracts(unittest.TestCase):
         settings = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT"', settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
-        self.assertIn("recommendedOpacity(Stringtype)", settings)
+        self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
+        self.assertIn("withDisplayType(Stringtype)", settings)
         self.assertIn("json.length()!=5", settings)
         self.assertIn('"luma-veil.json"', settings)
         self.assertNotIn("SharedPreferences", settings)
@@ -309,10 +310,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(legacy.tag, "layer-list")
 
 
-    def test_display_type_choices_persist_and_offer_safe_recommendations(self):
+    def test_display_type_choices_persist_and_show_hardware_specific_guidance(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
         activity = read("src/com/luma/veil/MainActivity.java")
         layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         ids = {
             node.attrib.get("{http://schemas.android.com/apk/res/android}id")
             for node in layout.iter()
@@ -320,21 +323,30 @@ class AndroidSourceContracts(unittest.TestCase):
         for display_id in (
             "@+id/display_amoled",
             "@+id/display_lcd",
+            "@+id/display_miniled",
             "@+id/display_eink",
             "@+id/display_unknown",
             "@+id/display_recommendation",
             "@+id/display_recommendation_value",
-            "@+id/display_apply_suggestion",
+            "@+id/display_warning",
+            "@+id/display_settings_button",
         ):
             self.assertIn(display_id, ids)
-        self.assertIn("DISPLAY_EINK.equals(normalizeDisplayType(type))?0:5", settings)
+        self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
         self.assertIn('json.put(DT,displayType)', settings)
-        self.assertIn("applyDisplaySuggestion()", activity)
-        self.assertIn("updateDisplayGuide(settings)", activity)
-        self.assertIn("current.displayType", activity)
-        self.assertIn("refreshRunningService(next)", activity)
-
+        self.assertIn("DISPLAY_MINILED.equals(settings.displayType)", activity)
+        self.assertIn("Settings.ACTION_DISPLAY_SETTINGS", activity)
+        self.assertNotIn("recommendedOpacity", settings + activity)
+        self.assertNotIn("applyDisplaySuggestion", activity)
+        self.assertIn("Each OLED pixel emits its own light.", strings["display_recommendation_oled"])
+        self.assertIn("backlight", strings["display_recommendation_lcd"])
+        self.assertIn("local dimming", strings["display_recommendation_miniled"])
+        self.assertIn("static E-Ink page", strings["display_recommendation_eink"])
+        self.assertIn("PWM dimming", strings["display_warning_oled"])
+        self.assertIn("does not read your panel type", strings["display_general_note"])
+        for key in strings:
+            self.assertNotRegex(strings[key], r"%(?!%)")
     def test_logo_artwork_is_centered_with_equal_outer_margins(self):
         android = "{http://schemas.android.com/apk/res/android}"
         launcher = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
