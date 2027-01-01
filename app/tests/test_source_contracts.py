@@ -368,10 +368,48 @@ class AndroidSourceContracts(unittest.TestCase):
             "display_recommendation_unknown",
             "display_warning_oled",
             "display_warning_lcd",
+            "display_warning_miniled",
             "display_warning_eink",
             "display_warning_unknown",
         ):
             self.assertNotIn("%", strings[key])
+
+    def test_device_model_identification_guide_is_local_and_panel_selection_is_confirmed(self):
+        activity = read("src/com/luma/veil/MainActivity.java")
+        layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        ids = {
+            node.attrib.get("{http://schemas.android.com/apk/res/android}id")
+            for node in layout.iter()
+        }
+        for view_id in (
+            "@+id/device_model_info",
+            "@+id/device_info_button",
+            "@+id/device_model_help_button",
+        ):
+            self.assertIn(view_id, ids)
+        for view_id in ("@+id/device_info_button", "@+id/device_model_help_button"):
+            button = next(
+                node for node in layout.iter()
+                if node.attrib.get("{http://schemas.android.com/apk/res/android}id") == view_id
+            )
+            self.assertGreaterEqual(
+                int(button.attrib.get("{http://schemas.android.com/apk/res/android}minHeight", "0").removesuffix("dp")),
+                48,
+            )
+        self.assertIn("Build.MANUFACTURER", activity)
+        self.assertIn("Build.MODEL", activity)
+        self.assertIn("Settings.ACTION_DEVICE_INFO_SETTINGS", activity)
+        self.assertIn("https://support.google.com/android/answer/3094742", activity)
+        self.assertNotIn("Build.SERIAL", activity)
+        self.assertNotIn("Build.getSerial", activity)
+        self.assertIn("exact Model or Model number", strings["device_model_steps"])
+        self.assertIn("official product or support page", strings["device_model_steps"])
+        self.assertIn("LTPO is a backplane/refresh technology", strings["device_model_terms"])
+        self.assertIn("Never share your IMEI, serial number", strings["device_model_privacy_note"])
+        self.assertIn("cannot read your panel type", strings["display_general_note"])
+
     def test_logo_artwork_is_centered_with_equal_outer_margins(self):
         android = "{http://schemas.android.com/apk/res/android}"
         launcher = ET.parse(APP / "res/drawable/ic_launcher_foreground.xml").getroot()
