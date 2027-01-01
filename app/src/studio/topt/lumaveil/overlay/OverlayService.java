@@ -87,7 +87,7 @@ public final class OverlayService extends Service {
     }
 
     private int overlayWindowType() {
-        return Build.VERSION.SDK_INT >= 26 ? overlayWindowType() : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+        return Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
     }
 
     private void startAsForeground() {
