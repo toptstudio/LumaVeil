@@ -112,11 +112,11 @@ cp -a "$PROJECT_DIR/src" "$WORK_DIR/src"
 cp -a "$PROJECT_DIR/res" "$WORK_DIR/res"
 cp "$PROJECT_DIR/AndroidManifest.xml" "$WORK_DIR/AndroidManifest.xml"
 
-printf '[0/7] Prepare isolated, minified build sources\n'
+printf '[0/8] Prepare isolated, minified build sources\n'
 python3 "$PROJECT_DIR/minify.py" --app-root "$WORK_DIR"
 printf 'Original Java/XML sources are untouched.\n'
 
-printf '[1/7] Compile Android resources\n'
+printf '[1/8] Compile Android resources\n'
 "$AAPT2" compile --dir "$WORK_DIR/res" -o "$GEN_DIR/compiled-res.zip"
 "$AAPT2" link -I "$ANDROID_JAR" \
     --manifest "$WORK_DIR/AndroidManifest.xml" \
@@ -128,7 +128,7 @@ printf '[1/7] Compile Android resources\n'
     -o "$BIN_DIR/resources.apk" \
     "$GEN_DIR/compiled-res.zip"
 
-printf '[2/7] Optimize compiled Android resources\n'
+printf '[2/8] Optimize compiled Android resources\n'
 OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
 "$AAPT2" optimize \
     --enable-compact-entries \
@@ -140,13 +140,13 @@ OPTIMIZED_RES_APK="$BIN_DIR/resources-optimized.apk"
     "$BIN_DIR/resources.apk"
 [[ -s "$OPTIMIZED_RES_APK" ]] || fail "AAPT2 resource optimization produced no output."
 
-printf '[3/7] Compile Java sources\n'
+printf '[3/8] Compile Java sources\n'
 mapfile -d '' JAVA_SOURCES < <(find "$WORK_DIR/src" "$GEN_DIR" -type f -name '*.java' -print0)
 [[ "${#JAVA_SOURCES[@]}" -gt 0 ]] || fail "No Java source files found."
 javac -g:none -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
     -classpath "$ANDROID_JAR" -d "$OBJ_DIR" "${JAVA_SOURCES[@]}"
 
-printf '[4/7] Shrink, optimize and convert bytecode with R8\n'
+printf '[4/8] Shrink, optimize and convert bytecode with R8\n'
 mapfile -d '' CLASS_FILES < <(find "$OBJ_DIR" -type f -name '*.class' -print0)
 [[ "${#CLASS_FILES[@]}" -gt 0 ]] || fail "Java compilation produced no class files."
 java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
@@ -157,6 +157,7 @@ java -Xmx1024m -cp "$R8_JAR" com.android.tools.r8.R8 \
 
 mapfile -t DEX_FILES < <(find "$DEX_DIR" -maxdepth 1 -type f -name 'classes*.dex' -print | sort)
 [[ "${#DEX_FILES[@]}" -gt 0 ]] || fail "R8 did not produce DEX output."
+    test -s "$BUILD_DIR/reports/r8-mapping.txt" || fail "R8 mapping output is missing."
 python3 "$PROJECT_DIR/verify_dex.py" "${DEX_FILES[@]}"
 
 printf '[5/8] Package and ultra-compress APK\n'
@@ -209,6 +210,7 @@ if [[ -s "$BASELINE_PROFILE" ]]; then
     )
     unzip -Z1 "$UNSIGNED_APK" | grep -Fxq 'assets/dexopt/baseline.prof' || fail "Baseline Profile was not packaged."
     unzip -Z1 "$UNSIGNED_APK" | grep -Fxq 'assets/dexopt/baseline.profm' || fail "Baseline Profile metadata was not packaged."
+    printf 'Baseline Profile: packaged and mapped with the current R8 build.\n'
 else
     printf 'No generated Baseline Profile found; leaving ART runtime compilation enabled.\n'
 fi
