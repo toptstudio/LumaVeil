@@ -23,7 +23,7 @@ permissions:
   security-events: write
 
 concurrency:
-  group: lumaveil-android-\${{ github.ref }}
+  group: lumaveil-android-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -63,13 +63,13 @@ jobs:
           path: |
             app/toolchain/android.jar
             app/toolchain/r8.jar
-          key: \${{ runner.os }}-lumaveil-toolchain-android-\${{ env.ANDROID_API_LEVEL }}-r8-\${{ env.R8_VERSION }}-v2
+          key: ${{ runner.os }}-lumaveil-toolchain-android-${{ env.ANDROID_API_LEVEL }}-r8-${{ env.R8_VERSION }}-v2
 
       - name: Install only missing Android SDK components
         shell: bash
         run: |
           set -Eeuo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-}}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root was not set." >&2; exit 1; }
 
           ANDROID_JAR="$SDK_ROOT/platforms/android-$ANDROID_API_LEVEL/android.jar"
@@ -83,11 +83,11 @@ jobs:
             MISSING+=("build-tools;$ANDROID_BUILD_TOOLS_VERSION")
           fi
 
-          if (( \${#MISSING[@]} > 0 )); then
+          if (( ${#MISSING[@]} > 0 )); then
             set +o pipefail
             yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null
             set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" --install "\${MISSING[@]}"
+            sdkmanager --sdk_root="$SDK_ROOT" --install "${MISSING[@]}"
           else
             echo "Reusing the preinstalled or cached Android SDK components."
           fi
@@ -101,7 +101,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-}}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root was not set." >&2; exit 1; }
 
           mkdir -p app/toolchain
@@ -161,7 +161,7 @@ jobs:
 
       - name: Restore stable CI debug signing key when configured
         env:
-          LUMAVEIL_DEBUG_KEYSTORE_BASE64: \${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 }}
+          LUMAVEIL_DEBUG_KEYSTORE_BASE64: ${{ secrets.LUMAVEIL_DEBUG_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -217,7 +217,7 @@ jobs:
       - name: Upload verified APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LumaVeil-Android-\${{ github.sha }}
+          name: LumaVeil-Android-${{ github.sha }}
           path: app/bin/LumaVeil-Android.apk
           if-no-files-found: error
           retention-days: 14
