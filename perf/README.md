@@ -20,7 +20,7 @@ Use a physical device running Android 15 or newer for profile generation where p
 gradle -p perf :app:generateReleaseBaselineProfile
 ```
 
-The profile generator exercises cold launch, HEX editing, filter activation and filter shutdown. Find the generated file with:
+The profile generator exercises cold launch, HEX editing, filter activation and filter shutdown. Find the generated human-readable profile with:
 
 ```bash
 find perf/app -path '*baselineProfiles*' -name 'baseline-prof.txt' -print
