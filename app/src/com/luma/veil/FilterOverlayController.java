@@ -39,9 +39,7 @@ final class FilterOverlayController {
     static synchronized boolean show(Context context, FilterSettings settings,
                                      boolean accessibilityCaller) {
         if (!settings.enabled || settings.opacityPercent <= 0) {
-            return accessibilityCaller
-                ? removeAccessibilityWindow()
-                : removeApplicationWindow();
+            return removeFilterWindow();
         }
 
         boolean canUseAccessibilityWindow =
@@ -50,13 +48,21 @@ final class FilterOverlayController {
             return false;
         }
 
-        // The connected Accessibility Service is the sole renderer while enabled.
-        // Never create an application-overlay fallback beside its system overlay.
-        if (!accessibilityCaller && accessibilityConnected) {
-            return true;
-        }
-        if (!accessibilityCaller && isAccessibilityWindowActive()) {
-            return true;
+        Integer parsed = FilterSettings.parseHex(settings.hexColor);
+        int baseColor = parsed == null ? Color.BLACK : parsed;
+        int alpha = settings.opacityPercent * 255 / 100;
+        int tint = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor),
+            Color.blue(baseColor));
+
+        // Keep the Accessibility Service as the sole renderer while connected.
+        // The regular service may update that view, but must not create it.
+        if (!accessibilityCaller
+            && (canUseAccessibilityWindow || isAccessibilityWindowActive())) {
+            if (!isAccessibilityWindowActive()) {
+                return false;
+            }
+            filterView.setBackgroundColor(tint);
+            return isAttached();
         }
 
         boolean useAccessibilityWindow = accessibilityCaller;
@@ -70,12 +76,6 @@ final class FilterOverlayController {
                 return false;
             }
         }
-
-        Integer parsed = FilterSettings.parseHex(settings.hexColor);
-        int baseColor = parsed == null ? Color.BLACK : parsed;
-        int alpha = settings.opacityPercent * 255 / 100;
-        int tint = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor),
-            Color.blue(baseColor));
 
         if (filterView == null) {
             View view = new View(context);
@@ -140,6 +140,10 @@ final class FilterOverlayController {
 
     static synchronized boolean removeFilterWindow() {
         return removeWindow();
+    }
+
+    static synchronized boolean removeApplicationWindow() {
+        return accessibilityOwner || removeWindow();
     }
 
     static synchronized boolean removeAccessibilityWindow() {

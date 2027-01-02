@@ -63,7 +63,7 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
         FilterSettings settings = FilterSettings.load(this);
         if (!settings.enabled || settings.opacityPercent == 0
             || !isDisplayInteractive()) {
-            FilterOverlayController.removeAccessibilityWindow();
+            FilterOverlayController.removeFilterWindow();
             return;
         }
 

@@ -79,7 +79,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("getMaximumObscuringOpacityForTouch()", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
-        self.assertIn("if(!accessibilityCaller&&accessibilityConnected){returntrue;}", "".join(controller.split()))
+        self.assertIn("if(!accessibilityCaller&&(canUseAccessibilityWindow||isAccessibilityWindowActive()))", "".join(controller.split()))
         self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
         refresh = accessibility.split("privatevoidrefreshFilterWindow", 1)[1].split("privatevoidcleanup", 1)[0]
         self.assertNotIn("OverlayCompat.notifyStateChanged(this)", refresh)
@@ -94,7 +94,7 @@ class AndroidSourceContracts(unittest.TestCase):
         overlay = read("src/com/luma/veil/OverlayService.java")
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         compact_controller = "".join(controller.split())
-        guard = "if(!accessibilityCaller&&accessibilityConnected){returntrue;}"
+        guard = "if(!accessibilityCaller&&(canUseAccessibilityWindow||isAccessibilityWindowActive()))"
         self.assertIn(guard, compact_controller)
         self.assertLess(
             compact_controller.index(guard),
@@ -120,6 +120,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("returnremoveWindow();", compact_removal)
         self.assertNotIn("accessibilityOwner||", compact_removal)
 
+        application_removal = controller.split(
+            "static synchronized boolean removeApplicationWindow()", 1
+        )[1].split("static synchronized boolean removeAccessibilityWindow()", 1)[0]
+        compact_application_removal = "".join(application_removal.split())
+        self.assertIn("returnaccessibilityOwner||removeWindow();", compact_application_removal)
+
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
             "public static FilterSettings stopFilter", 1
         )[0]
@@ -130,6 +136,19 @@ class AndroidSourceContracts(unittest.TestCase):
             compact_request_stop.index("context.sendBroadcast(stop);"),
         )
         self.assertIn("return FilterOverlayController.removeFilterWindow();", service)
+        teardown = service.split("@Override public void onDestroy()", 1)[1]
+        self.assertIn("FilterOverlayController.removeApplicationWindow();", teardown)
+
+    def test_connected_accessibility_window_updates_without_creating_a_second_window(self):
+        controller = read("src/com/luma/veil/FilterOverlayController.java")
+        show = controller.split("static synchronized boolean show(", 1)[1].split(
+            "static synchronized boolean removeFilterWindow()", 1
+        )[0]
+        self.assertIn("canUseAccessibilityWindow||isAccessibilityWindowActive()", show)
+        self.assertIn("if(!isAccessibilityWindowActive()){returnfalse;}", show)
+        self.assertIn("filterView.setBackgroundColor(tint);returnisAttached();", show)
+        self.assertIn("returnremoveFilterWindow();", show)
+        self.assertEqual(controller.count("manager.addView(view,params)"), 1)
 
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
@@ -1131,10 +1150,10 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("statusDetail", main)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
-        self.assertIn("if(settings.isServiceRunning())serviceStartFailed=false", refresh)
+        self.assertNotIn("serviceStartFailed", main)
         start = main.split("privatevoidstartFilter", 1)[1].split("privatevoidstopFilter", 1)[0]
         self.assertIn("FilterSettingsnext=current.withEnabled(true)", start)
-        self.assertIn("next.save(this);refreshStatus(next);serviceStartFailed=!startOverlayService(OverlayService.ACTION_APPLY)", start)
+        self.assertIn("next.save(this);refreshStatus(next);booleanstarted=startOverlayService(OverlayService.ACTION_APPLY)", start)
         settings = read("src/com/luma/veil/SettingsActivity.java")
         settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
         self.assertNotIn("withEnabled(false)", settings_ensure)
