@@ -186,7 +186,7 @@ def set_output(name: str, value: str) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as output:
-            output.write(f"{name}={value}\\n")
+            output.write(f"{name}={value}\n")
 
 
 def main() -> int:
@@ -205,7 +205,7 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     report_path = output / "report.md"
     report_path.write_text(
-        "# LumaVeil workflow diagnostics\\n\\nLog collection has not completed.\\n",
+        "# LumaVeil workflow diagnostics\n\nLog collection has not completed.\n",
         encoding="utf-8",
     )
     set_output("has_failure", "true")
@@ -214,8 +214,8 @@ def main() -> int:
     if run.get("conclusion") != "failure":
         conclusion = run.get("conclusion") or run.get("status") or "unknown"
         report = (
-            "# LumaVeil workflow diagnostics\\n\\n"
-            f"No failure report required: source run {run_id} concluded as {conclusion}.\\n"
+            "# LumaVeil workflow diagnostics\n\n"
+            f"No failure report required: source run {run_id} concluded as {conclusion}.\n"
         )
         report_path.write_text(report, encoding="utf-8")
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
