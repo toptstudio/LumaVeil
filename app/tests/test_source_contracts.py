@@ -164,10 +164,19 @@ class AndroidSourceContracts(unittest.TestCase):
             "@string/color_presets",
         ):
             self.assertIn(value, texts)
-        self.assertNotIn("@drawable/bg_card", {
-            node.attrib.get(android + "background")
-            for node in list(colour_section)[1:]
-        })
+        self.assertFalse(any(
+            node.attrib.get(android + "background") == "@drawable/bg_card"
+            for node in list(colour_section.iter())[1:]
+        ))
+        colour_divider = children[heading_index + 2]
+        self.assertEqual(colour_divider.tag, "View")
+        self.assertEqual(colour_divider.attrib.get(android + "layout_marginTop"), "26dp")
+        strength_card = children[heading_index + 3]
+        self.assertEqual(strength_card.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertTrue(any(
+            node.attrib.get(android + "text") == "@string/filter_strength"
+            for node in strength_card.iter()
+        ))
 
 
     def test_notification_channel_upgrade_preserves_explicit_legacy_privacy_choices(self):
