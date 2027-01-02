@@ -5,16 +5,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.View;
-import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 public final class VolumeSafetyAccessibilityService extends AccessibilityService {
@@ -37,10 +32,6 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
             refreshFilterWindow();
         }
     };
-
-    static boolean isOverlayAttached() {
-        return FilterOverlayController.isAccessibilityWindowActive();
-    }
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();

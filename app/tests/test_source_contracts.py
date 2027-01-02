@@ -65,7 +65,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("FLAG_SHOW_WHEN_LOCKED", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertNotIn("FLAG_DISMISS_KEYGUARD", service)
         compat = read("src/com/luma/veil/OverlayCompat.java")
-        self.assertIn("OverlayCompat.configureOverlayWindow(params)", service)
+        self.assertIn("OverlayCompat.configureOverlayWindow(params)", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertIn("params.setFitInsetsTypes(0)", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
@@ -111,7 +111,6 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("onUnbind(android.content.Intent)", service_keep)
         self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertIn("FLAG_NOT_FOCUSABLE", read("src/com/luma/veil/FilterOverlayController.java"))
-        self.assertIn("isOverlayAttached()", source)
         self.assertIn("OverlayService.ACTION_STATE_CHANGED", source)
         self.assertIn("KeyEvent.KEYCODE_VOLUME_UP", source)
         self.assertIn("KeyEvent.KEYCODE_VOLUME_DOWN", source)
@@ -119,7 +118,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("getWindows()", source)
         overlay = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("FilterOverlayController.isAccessibilityWindowActive()", overlay)
-        self.assertIn("else if(!isDisplayInteractive())", overlay)
+        self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", overlay)
         layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         ids = {node.attrib.get(android + "id") for node in layout.iter()}
         self.assertIn("@+id/volume_shortcut_status", ids)
@@ -138,7 +137,7 @@ class AndroidSourceContracts(unittest.TestCase):
         refresh = service.split("privatebooleanrefreshWindows", 1)[1].split(
             "privatevoidshowOrUpdateFilter", 1
         )[0]
-        self.assertIn("if(!isDisplayInteractive())", refresh)
+        self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", refresh)
         self.assertIn("showOrUpdateFilter(settings)", refresh)
         self.assertIn("booleanlocked=isKeyguardShowing()", refresh)
         self.assertNotIn("if(isScreenLocked())", refresh)
@@ -871,7 +870,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_SCREEN_OFF", service)
         self.assertIn("Intent.ACTION_USER_PRESENT", service)
         self.assertIn("privatebooleanisDisplayInteractive()", service)
-        self.assertIn("if(!isDisplayInteractive())", service)
+        self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", service)
         self.assertIn("showOrUpdateFilter(settings)", service)
         self.assertIn("booleanlocked=isKeyguardShowing()", service)
         self.assertIn("if(!removeFilterWindow())", service)
@@ -1034,12 +1033,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("returnSTART_STICKY", start.split("try{startAsForeground", 1)[1])
 
     def test_failed_overlay_removal_retains_attached_view_reference(self):
-        source = read("src/com/luma/veil/OverlayService.java")
-        removal = source.split("privatebooleanremoveFilterWindow", 1)[1].split("@OverridepublicvoidonDestroy", 1)[0]
+        source = read("src/com/luma/veil/FilterOverlayController.java")
+        removal = source.split("privatestaticbooleanremoveWindow()", 1)[1]
         self.assertIn("Viewold=filterView", removal)
         self.assertNotIn("filterView=null;try", removal)
-        self.assertIn("filterView=attached?old:null", removal)
-        self.assertIn("retainingitsreferenceforthenextrefresh", removal)
+        self.assertIn("if(!attached)", removal)
+        self.assertIn("returnfalse", removal)
         self.assertIn("old.isAttachedToWindow()", removal)
 
     def test_overlay_retries_transient_failures_without_clearing_the_saved_running_flag(self):
@@ -1065,7 +1064,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_SCREEN_ON", source)
         self.assertIn("Intent.ACTION_USER_PRESENT", source)
         self.assertIn("refreshFromSystem()", source)
-        self.assertIn("if(!isDisplayInteractive())", source)
+        self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", source)
         self.assertIn("booleanlocked=isKeyguardShowing()", source)
         self.assertIn("manager.isScreenOn()", source)
 
