@@ -84,7 +84,7 @@ class AndroidSourceContracts(unittest.TestCase):
             node.attrib["name"]: node.text
             for node in strings_root.findall("string")
         }
-        self.assertIn("supported lock screens", strings["notification_locked_text"])
+        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
         self.assertIn("display wakes", strings["notification_locked_text"])
 
         manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
@@ -748,7 +748,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
         self.assertIn("ACTION_STOP", service)
-        self.assertIn("stays active on supported lock screens", strings["notification_locked_text"])
+        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
         self.assertIn("display wakes", strings["notification_locked_text"])
         self.assertIn("builder.addAction(0,getString(R.string.action_turn_off),stopService)", service)
         self.assertIn("Quick Settings tile", strings["notification_text"])
@@ -852,7 +852,7 @@ class AndroidSourceContracts(unittest.TestCase):
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])
-        self.assertIn("stays active on supported lock screens", strings["notification_locked_text"])
+        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
         self.assertIn("display wakes", strings["notification_locked_text"])
         self.assertIn("LumaVeil", strings["lock_screen_status_ready"])
 
