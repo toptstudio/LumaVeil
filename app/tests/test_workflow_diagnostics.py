@@ -33,6 +33,17 @@ class WorkflowDiagnosticsTests(unittest.TestCase):
         self.assertEqual(REPORTER.safe_filename("Build / Android: APK"), "Build-Android-APK")
         self.assertEqual(REPORTER.safe_filename("///"), "job")
 
+    def test_diagnostics_workflow_is_automatic_and_can_inspect_old_runs(self):
+        workflow_path = ROOT / ".github" / "workflows" / "android-failure-diagnostics.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        self.assertIn("workflow_run:", workflow)
+        self.assertIn("Android Build and Security Review", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("run_id:", workflow)
+        self.assertIn("actions: read", workflow)
+        self.assertIn("report_android_failure.py", workflow)
+        self.assertIn("steps.collect.outputs.has_failure", workflow)
+
     def test_report_names_failed_step_and_downloaded_log(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "job.txt"

@@ -8,13 +8,17 @@ on:
     branches: [Android]
     paths:
       - "app/**"
+      - ".github/scripts/**"
       - ".github/workflows/android-build.yml"
+      - ".github/workflows/android-failure-diagnostics.yml"
       - "README.md"
   pull_request:
     branches: [Android]
     paths:
       - "app/**"
+      - ".github/scripts/**"
       - ".github/workflows/android-build.yml"
+      - ".github/workflows/android-failure-diagnostics.yml"
       - "README.md"
   workflow_dispatch:
 
