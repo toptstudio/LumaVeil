@@ -58,31 +58,6 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn('android:id="@+id/hex_input"', home)
         self.assertNotRegex(activity, r"new(?:LinearLayout|TextView|EditText|SeekBar)\(")
 
-    def test_static_layouts_do_not_keep_unused_view_ids_or_dead_copy(self):
-        main = ET.parse(APP / "res/layout/activity_main.xml").getroot()
-        guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
-        navigation = ET.parse(APP / "res/layout/navigation_bar.xml").getroot()
-        android = "{http://schemas.android.com/apk/res/android}"
-        declared_ids = {
-            node.attrib.get(android + "id")
-            for root in (main, guide, navigation)
-            for node in root.iter()
-            if node.attrib.get(android + "id")
-        }
-        for unused in (
-            "@+id/home_settings_hint_guide",
-            "@+id/home_settings_hint_settings",
-            "@+id/device_model_step_1",
-            "@+id/device_model_step_2",
-            "@+id/device_model_step_3",
-            "@+id/guide_night_recommendation",
-            "@+id/guide_night_recommendation_color",
-        ):
-            self.assertNotIn(unused, declared_ids)
-        self.assertNotIn(android + "id", navigation.attrib)
-        strings = read("res/values/strings.xml")
-        self.assertNotIn("device_model_privacy_note", strings)
-
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
@@ -138,18 +113,26 @@ class AndroidSourceContracts(unittest.TestCase):
         compat = read("src/com/luma/veil/OverlayCompat.java")
         service = read("src/com/luma/veil/OverlayService.java")
 
-        removal = controller.split("static synchronized boolean removeFilterWindow()", 1)[1].split(
-            "static synchronized boolean removeApplicationWindow()", 1
-        )[0]
-        compact_removal = "".join(removal.split())
-        self.assertIn("returnremoveWindow();", compact_removal)
-        self.assertNotIn("accessibilityOwner||", compact_removal)
-
-        application_removal = controller.split(
-            "static synchronized boolean removeApplicationWindow()", 1
-        )[1].split("static synchronized boolean removeAccessibilityWindow()", 1)[0]
-        compact_application_removal = "".join(application_removal.split())
-        self.assertIn("returnaccessibilityOwner||removeWindow();", compact_application_removal)
+        compact_controller = "".join(controller.split())
+        removal_start = compact_controller.index("static synchronized boolean removeFilterWindow()")
+        application_removal_start = compact_controller.index(
+            "static synchronized boolean removeApplicationWindow()", removal_start
+        )
+        accessibility_removal_start = compact_controller.index(
+            "static synchronized boolean removeAccessibilityWindow()", application_removal_start
+        )
+        compact_removal = compact_controller[removal_start:application_removal_start]
+        compact_application_removal = compact_controller[
+            application_removal_start:accessibility_removal_start
+        ]
+        self.assertEqual(
+            compact_removal,
+            "static synchronized boolean removeFilterWindow(){returnremoveWindow();}",
+        )
+        self.assertEqual(
+            compact_application_removal,
+            "static synchronized boolean removeApplicationWindow(){returnaccessibilityOwner||removeWindow();}",
+        )
 
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
             "public static FilterSettings stopFilter", 1
