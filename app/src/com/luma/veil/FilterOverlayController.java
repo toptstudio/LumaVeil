@@ -12,6 +12,7 @@ final class FilterOverlayController {
     private static View filterView;
     private static WindowManager windowManager;
     private static boolean accessibilityConnected;
+    private static boolean accessibilityAttachAttempted;
     private static boolean accessibilityOwner;
 
     private FilterOverlayController() {
@@ -19,6 +20,7 @@ final class FilterOverlayController {
 
     static synchronized void accessibilityServiceConnected() {
         accessibilityConnected = true;
+        accessibilityAttachAttempted = false;
         if (Build.VERSION.SDK_INT >= 22 && filterView != null && !accessibilityOwner) {
             removeWindow();
         }
@@ -26,6 +28,7 @@ final class FilterOverlayController {
 
     static synchronized void accessibilityServiceDisconnected() {
         accessibilityConnected = false;
+        accessibilityAttachAttempted = false;
         if (accessibilityOwner) {
             removeWindow();
         }
@@ -45,6 +48,10 @@ final class FilterOverlayController {
 
         boolean canUseAccessibilityWindow =
             accessibilityConnected && Build.VERSION.SDK_INT >= 22;
+        if (!accessibilityCaller && canUseAccessibilityWindow
+            && !accessibilityAttachAttempted) {
+            return false;
+        }
         if (accessibilityCaller && !canUseAccessibilityWindow) {
             return false;
         }
@@ -53,6 +60,9 @@ final class FilterOverlayController {
         }
 
         boolean useAccessibilityWindow = accessibilityCaller && canUseAccessibilityWindow;
+        if (accessibilityCaller) {
+            accessibilityAttachAttempted = true;
+        }
         if (filterView != null && !isAttached()) {
             filterView = null;
             windowManager = null;

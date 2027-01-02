@@ -79,6 +79,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("params.alpha=0.8f", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
+        self.assertIn("accessibilityAttachAttempted", controller)
         self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
         self.assertIn("FilterOverlayController.show(this,settings,false)", overlay)
         self.assertNotIn("manager.addView", overlay)
