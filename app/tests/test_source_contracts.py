@@ -682,7 +682,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", tile_source)
         self.assertIn("NotificationManager.IMPORTANCE_NONE", compat)
 
-    def test_lock_screen_suppresses_overlay_and_exposes_public_stop_notification(self):
+    def test_lock_screen_keeps_overlay_active_and_exposes_public_stop_notification(self):
         service = read("src/com/luma/veil/OverlayService.java")
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
@@ -690,15 +690,19 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("isKeyguardLocked()", service)
         self.assertIn("Intent.ACTION_SCREEN_OFF", service)
         self.assertIn("Intent.ACTION_USER_PRESENT", service)
-        self.assertIn("if(isScreenLocked())", service)
+        self.assertIn("privatebooleanisDisplayInteractive()", service)
+        self.assertIn("if(!isDisplayInteractive())", service)
+        self.assertIn("showOrUpdateFilter(settings)", service)
+        self.assertIn("booleanlocked=isKeyguardShowing()", service)
         self.assertIn("if(!removeFilterWindow())", service)
         self.assertIn("updateNotification(true)", service)
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
         self.assertIn("ACTION_STOP", service)
-        self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
-        self.assertIn("tap Turn off to stop it", strings["notification_locked_text"])
+        self.assertIn("stays active on supported lock screens", strings["notification_locked_text"])
+        self.assertIn("display wakes", strings["notification_locked_text"])
+        self.assertIn("builder.addAction(0,getString(R.string.action_turn_off),stopService)", service)
         self.assertIn("Quick Settings tile", strings["notification_text"])
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("if(!OverlayCompat.hasNotificationAccess(this))", activity)
@@ -799,7 +803,8 @@ class AndroidSourceContracts(unittest.TestCase):
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])
-        self.assertIn("overlay is hidden while the screen is locked", strings["notification_locked_text"])
+        self.assertIn("stays active on supported lock screens", strings["notification_locked_text"])
+        self.assertIn("display wakes", strings["notification_locked_text"])
         self.assertIn("LumaVeil", strings["lock_screen_status_ready"])
 
 
@@ -881,7 +886,9 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_SCREEN_ON", source)
         self.assertIn("Intent.ACTION_USER_PRESENT", source)
         self.assertIn("refreshFromSystem()", source)
-        self.assertIn("if(isScreenLocked())", source)
+        self.assertIn("if(!isDisplayInteractive())", source)
+        self.assertIn("booleanlocked=isKeyguardShowing()", source)
+        self.assertIn("manager.isScreenOn()", source)
 
     def test_home_settings_and_tile_never_clear_saved_on_after_transient_start_rejection(self):
         compat = read("src/com/luma/veil/OverlayCompat.java")
