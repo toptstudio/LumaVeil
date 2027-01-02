@@ -114,7 +114,7 @@ class AndroidSourceContracts(unittest.TestCase):
         service = read("src/com/luma/veil/OverlayService.java")
 
         removal = controller.split("static synchronized boolean removeFilterWindow()", 1)[1].split(
-            "static synchronized boolean removeAccessibilityWindow()", 1
+            "static synchronized boolean removeApplicationWindow()", 1
         )[0]
         compact_removal = "".join(removal.split())
         self.assertIn("returnremoveWindow();", compact_removal)
