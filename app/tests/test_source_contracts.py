@@ -58,6 +58,31 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn('android:id="@+id/hex_input"', home)
         self.assertNotRegex(activity, r"new(?:LinearLayout|TextView|EditText|SeekBar)\(")
 
+    def test_static_layouts_do_not_keep_unused_view_ids_or_dead_copy(self):
+        main = ET.parse(APP / "res/layout/activity_main.xml").getroot()
+        guide = ET.parse(APP / "res/layout/activity_display_guide.xml").getroot()
+        navigation = ET.parse(APP / "res/layout/navigation_bar.xml").getroot()
+        android = "{http://schemas.android.com/apk/res/android}"
+        declared_ids = {
+            node.attrib.get(android + "id")
+            for root in (main, guide, navigation)
+            for node in root.iter()
+            if node.attrib.get(android + "id")
+        }
+        for unused in (
+            "@+id/home_settings_hint_guide",
+            "@+id/home_settings_hint_settings",
+            "@+id/device_model_step_1",
+            "@+id/device_model_step_2",
+            "@+id/device_model_step_3",
+            "@+id/guide_night_recommendation",
+            "@+id/guide_night_recommendation_color",
+        ):
+            self.assertNotIn(unused, declared_ids)
+        self.assertNotIn(android + "id", navigation.attrib)
+        strings = read("res/values/strings.xml")
+        self.assertNotIn("device_model_privacy_note", strings)
+
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
