@@ -62,6 +62,8 @@ class AndroidSourceContracts(unittest.TestCase):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("FLAG_NOT_TOUCHABLE", service)
         self.assertIn("FLAG_LAYOUT_IN_SCREEN", service)
+        self.assertIn("FLAG_SHOW_WHEN_LOCKED", service)
+        self.assertNotIn("FLAG_DISMISS_KEYGUARD", service)
         compat = read("src/com/luma/veil/OverlayCompat.java")
         self.assertIn("OverlayCompat.configureOverlayWindow(params)", service)
         self.assertIn("params.setFitInsetsTypes(0)", compat)
