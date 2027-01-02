@@ -76,10 +76,11 @@ class AndroidSourceContracts(unittest.TestCase):
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         self.assertIn("manager.addView(view,params)", controller)
         self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", controller)
+        self.assertIn("canUseAccessibilityWindow", controller)
         self.assertIn("getMaximumObscuringOpacityForTouch()", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
-        self.assertIn("if(!accessibilityCaller&&accessibilityConnected){returntrue;}", "".join(controller.split()))
+        self.assertIn("if(!accessibilityCaller&&canUseAccessibilityWindow){returntrue;}", "".join(controller.split()))
         self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
         refresh = accessibility.split("privatevoidrefreshFilterWindow", 1)[1].split("privatevoidcleanup", 1)[0]
         self.assertNotIn("OverlayCompat.notifyStateChanged(this)", refresh)
@@ -94,7 +95,7 @@ class AndroidSourceContracts(unittest.TestCase):
         overlay = read("src/com/luma/veil/OverlayService.java")
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         compact_controller = "".join(controller.split())
-        guard = "if(!accessibilityCaller&&accessibilityConnected){returntrue;}"
+        guard = "if(!accessibilityCaller&&canUseAccessibilityWindow){returntrue;}"
         self.assertIn(guard, compact_controller)
         self.assertLess(
             compact_controller.index(guard),
