@@ -68,6 +68,33 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
 
+    def test_lock_screen_overlay_stays_active_without_accessibility(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("privatebooleanisDisplayInteractive()", service)
+        refresh = service.split("privatebooleanrefreshWindows", 1)[1].split(
+            "privatevoidshowOrUpdateFilter", 1
+        )[0]
+        self.assertIn("if(!isDisplayInteractive())", refresh)
+        self.assertIn("showOrUpdateFilter(settings)", refresh)
+        self.assertIn("booleanlocked=isKeyguardShowing()", refresh)
+        self.assertNotIn("if(isScreenLocked())", refresh)
+
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {
+            node.attrib["name"]: node.text
+            for node in strings_root.findall("string")
+        }
+        self.assertIn("supported lock screens", strings["notification_locked_text"])
+        self.assertIn("display wakes", strings["notification_locked_text"])
+
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        permissions = {
+            node.attrib.get("{http://schemas.android.com/apk/res/android}name")
+            for node in manifest.findall("uses-permission")
+        }
+        self.assertIn("android.permission.SYSTEM_ALERT_WINDOW", permissions)
+        self.assertNotIn("android.permission.BIND_ACCESSIBILITY_SERVICE", permissions)
+
     def test_settings_persistence_failures_are_logged_without_exposing_saved_values(self):
         source = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn("Log.e(TAG,\"Could not read saved filter settings", source)

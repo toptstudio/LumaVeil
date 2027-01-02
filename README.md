@@ -14,7 +14,7 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - One-tap Quick Settings tile and lock-screen notification action to pause the filter before games.
 - Optional Volume Up/Down long-press safety shortcut, enabled explicitly through Android Accessibility settings and available while the screen is on, including at the lock screen.
 - Overlay recovery after system process reclamation and retry handling for temporary window failures without clearing the saved running state.
-- Automatic overlay suppression while the device is asleep or the lock screen is showing, followed by restoration when the device wakes and unlocks.
+- The colour overlay remains active while the display is awake, including on supported lock screens. It is removed while the display sleeps and restored as soon as the display wakes, without requiring Accessibility.
 
 ## Built-in filter limit
 
@@ -23,7 +23,7 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 
 ## Permissions
 
-- **Display over other apps (`SYSTEM_ALERT_WINDOW`):** Required to show the colour overlay across other apps. Android asks the user to grant this special app access in system settings. It can be revoked at any time; without it, the overlay cannot run.
+- **Display over other apps (`SYSTEM_ALERT_WINDOW`):** Required to show the colour overlay over apps and on supported, awake lock screens. Android asks the user to grant this special app access in system settings. It can be revoked at any time; without it, the overlay cannot run. No Accessibility access is needed for the normal screen filter.
 - **Notifications (`POST_NOTIFICATIONS`, Android 13+):** Required by LumaVeil's start flow so the running filter can provide its ongoing notification and quick **Turn off** action. On older Android versions, app notifications must still be enabled.
 - **Foreground service (`FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`):** Declared for the user-started filter service and its ongoing notification. These are Android manifest permissions, not extra runtime prompts.
 - **Quick Settings tile (`BIND_QUICK_SETTINGS_TILE`):** Android protects the tile service with this system binding permission. The user adds the LumaVeil tile from the Quick Settings edit screen; no separate permission prompt is required.
