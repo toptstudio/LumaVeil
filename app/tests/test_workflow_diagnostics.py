@@ -48,7 +48,7 @@ class WorkflowDiagnosticsTests(unittest.TestCase):
                 {44: path},
                 {},
             )
-        self.assertIn("Failed step 6: Run tests", report)
+        self.assertIn("**Failed step 6:** Run tests", report)
         self.assertIn("FAIL: test_sample", report)
         self.assertIn("Failed jobs: **1**", report)
 
