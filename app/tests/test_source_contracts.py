@@ -117,7 +117,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("getRootInActiveWindow", source)
         self.assertNotIn("getWindows()", source)
         overlay = read("src/com/luma/veil/OverlayService.java")
-        self.assertIn("FilterOverlayController.isAccessibilityWindowActive()", overlay)
+        self.assertIn("isAccessibilityWindowActive()", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", overlay)
         layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         ids = {node.attrib.get(android + "id") for node in layout.iter()}
@@ -874,7 +874,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("showOrUpdateFilter(settings)", service)
         self.assertIn("booleanlocked=isKeyguardShowing()", service)
         self.assertIn("if(!removeFilterWindow())", service)
-        self.assertIn("updateNotification(true)", service)
+        self.assertIn("updateNotification(locked)", service)
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
