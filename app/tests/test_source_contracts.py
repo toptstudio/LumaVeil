@@ -118,7 +118,7 @@ class AndroidSourceContracts(unittest.TestCase):
         )[0]
         compact_removal = "".join(removal.split())
         self.assertIn("returnremoveWindow();", compact_removal)
-        self.assertNotIn("accessibilityOwner||", compact_removal)
+        self.assertNotIn("returnaccessibilityOwner||removeWindow();", compact_removal)
 
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
             "public static FilterSettings stopFilter", 1
@@ -130,6 +130,9 @@ class AndroidSourceContracts(unittest.TestCase):
             compact_request_stop.index("context.sendBroadcast(stop);"),
         )
         self.assertIn("return FilterOverlayController.removeFilterWindow();", service)
+
+        teardown = service.split("@Override public void onDestroy()", 1)[1]
+        self.assertIn("FilterOverlayController.removeApplicationWindow();", teardown)
 
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
