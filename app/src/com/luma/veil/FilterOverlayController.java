@@ -142,6 +142,10 @@ final class FilterOverlayController {
         return removeWindow();
     }
 
+    static synchronized boolean removeApplicationWindow() {
+        return accessibilityOwner || removeWindow();
+    }
+
     static synchronized boolean removeAccessibilityWindow() {
         return !accessibilityOwner || removeWindow();
     }
