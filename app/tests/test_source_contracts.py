@@ -95,6 +95,54 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("android.permission.SYSTEM_ALERT_WINDOW", permissions)
         self.assertNotIn("android.permission.BIND_ACCESSIBILITY_SERVICE", permissions)
 
+    def test_fixed_eye_modes_and_color_presets_are_available_without_manual_hex(self):
+        activity = read("src/com/luma/veil/SettingsActivity.java")
+        layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        android = "{http://schemas.android.com/apk/res/android}"
+        ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        for name in (
+            "mode_dim_light",
+            "mode_blue_light",
+            "preset_warm",
+            "preset_amber",
+            "preset_rose",
+            "preset_sunset",
+            "preset_tungsten",
+            "preset_green",
+        ):
+            self.assertIn("@+id/" + name, ids)
+            self.assertIn("R.id." + name, activity)
+        for preset in (
+            'PRESET_DIM_LIGHT="000000"',
+            'PRESET_BLUE_LIGHT="FFB56B"',
+            'PRESET_SUNSET="FF8A4C"',
+            'PRESET_TUNGSTEN="FFD6A1"',
+            'PRESET_GREEN="8FA86B"',
+        ):
+            self.assertIn(preset, activity)
+        self.assertIn("selectPreset(PRESET_DIM_LIGHT)", activity)
+        self.assertIn("selectPreset(PRESET_BLUE_LIGHT)", activity)
+        self.assertIn("six HEX digits without #", read("res/values/strings.xml"))
+
+
+    def test_notification_channel_upgrade_preserves_explicit_legacy_privacy_choices(self):
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn('NOTIFICATION_CHANNEL_ID="lumaveil_filter_v2"', service)
+        self.assertIn('LEGACY_NOTIFICATION_CHANNEL_ID="lumaveil_filter"', service)
+        self.assertIn("resolveNotificationChannelId(Contextcontext)", service)
+        self.assertIn("legacy.getImportance()==NotificationManager.IMPORTANCE_NONE", service)
+        self.assertIn("visibility==Notification.VISIBILITY_SECRET", service)
+        self.assertIn("visibility==Notification.VISIBILITY_PRIVATE", service)
+        self.assertIn("NotificationManager.IMPORTANCE_DEFAULT", service)
+        self.assertIn("channel.setSound(null,null)", service)
+        self.assertIn("channel.enableVibration(false)", service)
+        self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        self.assertIn("OverlayService.resolveNotificationChannelId(context)", compat)
+        settings = read("src/com/luma/veil/SettingsActivity.java")
+        self.assertIn("OverlayService.resolveNotificationChannelId(this)", settings)
+
+
     def test_settings_persistence_failures_are_logged_without_exposing_saved_values(self):
         source = read("src/com/luma/veil/FilterSettings.java")
         self.assertIn("Log.e(TAG,\"Could not read saved filter settings", source)
@@ -800,6 +848,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
         self.assertIn("Notification.FOREGROUND_SERVICE_IMMEDIATE", service)
+        self.assertIn("OverlayService.resolveNotificationChannelId(this)", activity)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("Expand the notification and tap Turn off", strings["settings_lock_screen_detail"])

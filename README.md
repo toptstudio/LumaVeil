@@ -5,7 +5,7 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 ## Features
 
 - System-wide, non-interactive colour overlay across apps.
-- Custom HEX tint colours with Warm, Amber and Rose presets.
+- Built-in Dim Light and Blue Light Filter modes, plus Warm, Amber, Rose, Sunset, Tungsten and Bean Green fixed colour presets and optional custom HEX colours.
 - Adjustable filter strength with quick on/off controls.
 - Display guidance for OLED/AMOLED, LCD/IPS/TFT, Mini-LED LCD and E-Ink/ePaper panels.
 - Device-model and regional-variant checks to help identify the correct display technology.
@@ -29,4 +29,4 @@ LumaVeil is an Android screen filter designed for more comfortable viewing in di
 - **Quick Settings tile (`BIND_QUICK_SETTINGS_TILE`):** Android protects the tile service with this system binding permission. The user adds the LumaVeil tile from the Quick Settings edit screen; no separate permission prompt is required.
 - **Optional Accessibility service (`BIND_ACCESSIBILITY_SERVICE`):** Required only for the Volume Up/Down hold shortcut. Android requires the user to enable LumaVeil in Accessibility settings after reading the in-app disclosure; an app cannot grant this access through a normal runtime permission dialog. The service listens for volume-key events only and does not read screen content.
 
-Lock-screen notification display and actions remain subject to the phone's lock-screen notification settings and privacy controls. Settings provides a channel-level shortcut to Android's locked-device notification controls and reports the app permission, channel state and channel lock-screen visibility. Android can still hide all notifications through device-wide privacy settings. A system force-stop is different from a normal process reclaim: Android does not automatically restart a force-stopped app.
+Lock-screen notification display and actions remain subject to the phone's lock-screen notification settings and privacy controls. The app upgrades its own default low-priority channel to a silent default-priority channel, while preserving a legacy channel that the user explicitly blocked or hid. Settings provides a channel-level shortcut to Android's locked-device notification controls and reports the app permission, channel state and channel lock-screen visibility. Android can still hide all notifications through device-wide privacy settings. A system force-stop is different from a normal process reclaim: Android does not automatically restart a force-stopped app.
