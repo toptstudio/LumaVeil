@@ -977,13 +977,16 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("setEnabled(this,false)", main_start)
         self.assertNotIn("R.string.status_start_pending", main)
         refresh_status = main.split("privatevoidrefreshStatus", 1)[1].split("privateintdp", 1)[0]
-        self.assertIn("booleanservicePending=enabled&&(serviceStartFailed||!settings.isServiceRunning())", refresh_status)
-        self.assertIn("booleanshowStatus=hasPermission&&!servicePending", refresh_status)
-        for view in ("statusHeading", "statusTitle", "statusDetail"):
-            self.assertIn(view + ".setVisibility(showStatus?View.VISIBLE:View.GONE)", refresh_status)
+        self.assertIn("filterActionButton.setText(enabled?R.string.action_turn_off:R.string.action_turn_on)", refresh_status)
+        self.assertNotIn("statusHeading", main)
+        self.assertNotIn("statusTitle", main)
+        self.assertNotIn("statusDetail", main)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
         self.assertIn("if(settings.isServiceRunning())serviceStartFailed=false", refresh)
+        start = main.split("privatevoidstartFilter", 1)[1].split("privatevoidstopFilter", 1)[0]
+        self.assertIn("FilterSettingsnext=current.withEnabled(true)", start)
+        self.assertIn("next.save(this);refreshStatus(next);serviceStartFailed=!startOverlayService(OverlayService.ACTION_APPLY)", start)
         settings = read("src/com/luma/veil/SettingsActivity.java")
         settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
         self.assertNotIn("withEnabled(false)", settings_ensure)
