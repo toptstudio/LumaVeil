@@ -88,6 +88,10 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(config.attrib.get(android + "canRequestFilterKeyEvents"), "true")
         source = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", source)
+        rules = read("proguard-rules.pro")
+        service_keep = rules.split("class com.luma.veil.VolumeSafetyAccessibilityService", 1)[1].split("}", 1)[0]
+        self.assertIn("onServiceConnected()", service_keep)
+        self.assertIn("onUnbind(android.content.Intent)", service_keep)
         self.assertIn("FLAG_NOT_TOUCHABLE", source)
         self.assertIn("FLAG_NOT_FOCUSABLE", source)
         self.assertIn("isOverlayAttached()", source)

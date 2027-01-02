@@ -36,9 +36,11 @@
 
 -keep,allowoptimization class com.luma.veil.VolumeSafetyAccessibilityService {
     public <init>();
+    public void onServiceConnected();
     protected boolean onKeyEvent(android.view.KeyEvent);
     public void onAccessibilityEvent(android.view.accessibility.AccessibilityEvent);
     public void onInterrupt();
+    public boolean onUnbind(android.content.Intent);
     public void onDestroy();
 }
 
