@@ -3,6 +3,7 @@ package com.luma.veil;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.hardware.input.InputManager;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -105,7 +106,12 @@ final class FilterOverlayController {
                 PixelFormat.TRANSLUCENT
             );
             if (!useAccessibilityWindow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                params.alpha = 0.8f;
+                InputManager inputManager =
+                    (InputManager) context.getSystemService(Context.INPUT_SERVICE);
+                float maxOpacity = inputManager != null
+                    ? inputManager.getMaximumObscuringOpacityForTouch()
+                    : 0.8f;
+                params.alpha = Math.max(0.0f, Math.min(1.0f, maxOpacity));
             }
             OverlayCompat.configureOverlayWindow(params);
             params.gravity = Gravity.TOP | Gravity.START;

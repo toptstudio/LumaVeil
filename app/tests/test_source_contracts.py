@@ -76,7 +76,7 @@ class AndroidSourceContracts(unittest.TestCase):
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         self.assertIn("manager.addView(view,params)", controller)
         self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", controller)
-        self.assertIn("params.alpha=0.8f", controller)
+        self.assertIn("getMaximumObscuringOpacityForTouch()", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
         self.assertIn("accessibilityAttachAttempted", controller)
