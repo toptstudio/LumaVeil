@@ -127,11 +127,11 @@ class AndroidSourceContracts(unittest.TestCase):
         ]
         self.assertEqual(
             compact_removal,
-            "static synchronized boolean removeFilterWindow(){returnremoveWindow();}",
+            "staticsynchronizedbooleanremoveFilterWindow(){returnremoveWindow();}",
         )
         self.assertEqual(
             compact_application_removal,
-            "static synchronized boolean removeApplicationWindow(){returnaccessibilityOwner||removeWindow();}",
+            "staticsynchronizedbooleanremoveApplicationWindow(){returnaccessibilityOwner||removeWindow();}",
         )
 
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
