@@ -125,7 +125,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("six HEX digits without #", read("res/values/strings.xml"))
 
 
-    def test_colour_text_blocks_are_bordered_without_wrapping_inputs_or_buttons(self):
+    def test_only_the_requested_colour_section_has_one_bordered_card(self):
         android = "{http://schemas.android.com/apk/res/android}"
         root = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         scroll = next(node for node in root.iter() if node.attrib.get(android + "id") == "@+id/settings_scroll")
@@ -135,38 +135,39 @@ class AndroidSourceContracts(unittest.TestCase):
             index for index, node in enumerate(children)
             if node.attrib.get(android + "text") == "@string/section_filter_settings"
         )
-        controls = children[heading_index + 1]
-        self.assertEqual(controls.tag, "LinearLayout")
-        self.assertNotEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
-        colour_cards = [
-            node for node in controls.iter()
+        colour_section = children[heading_index + 1]
+        self.assertEqual(colour_section.tag, "LinearLayout")
+        self.assertEqual(colour_section.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertEqual(sum(
+            1 for node in root.iter()
             if node.attrib.get(android + "background") == "@drawable/bg_card"
-        ]
-        self.assertEqual(len(colour_cards), 3)
-        for card in colour_cards:
-            self.assertTrue(all(child.tag == "TextView" for child in list(card)))
-            self.assertFalse(any(desc.tag in ("EditText", "Button", "SeekBar") for desc in card.iter()))
-        card_text = {
-            descendant.attrib.get(android + "text")
-            for card in colour_cards for descendant in card.iter()
-            if descendant.tag == "TextView"
+        ), 6)
+        ids = {
+            node.attrib.get(android + "id")
+            for node in colour_section.iter()
         }
-        self.assertEqual(
-            card_text,
-            {
-                "@string/field_color", "@string/hex_help",
-                "@string/eye_modes_heading", "@string/eye_modes_detail",
-                "@string/color_presets",
-            },
-        )
-        self.assertEqual(
-            sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_card"),
-            8,
-        )
-        self.assertGreater(
-            sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_button_secondary"),
-            0,
-        )
+        for name in (
+            "hex_input", "color_preview",
+            "mode_dim_light", "mode_blue_light",
+            "preset_warm", "preset_amber", "preset_rose",
+            "preset_sunset", "preset_tungsten", "preset_green",
+        ):
+            self.assertIn("@+id/" + name, ids)
+        texts = {
+            node.attrib.get(android + "text")
+            for node in colour_section.iter()
+            if node.tag == "TextView"
+        }
+        for value in (
+            "@string/field_color", "@string/hex_help",
+            "@string/eye_modes_heading", "@string/eye_modes_detail",
+            "@string/color_presets",
+        ):
+            self.assertIn(value, texts)
+        self.assertNotIn("@drawable/bg_card", {
+            node.attrib.get(android + "background")
+            for node in list(colour_section)[1:]
+        })
 
 
     def test_notification_channel_upgrade_preserves_explicit_legacy_privacy_choices(self):
