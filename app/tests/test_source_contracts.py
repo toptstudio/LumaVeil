@@ -76,11 +76,10 @@ class AndroidSourceContracts(unittest.TestCase):
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         self.assertIn("manager.addView(view,params)", controller)
         self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", controller)
-        self.assertIn("canUseAccessibilityWindow", controller)
         self.assertIn("getMaximumObscuringOpacityForTouch()", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
-        self.assertIn("if(!accessibilityCaller&&canUseAccessibilityWindow){returntrue;}", "".join(controller.split()))
+        self.assertIn("if(!accessibilityCaller&&accessibilityConnected){returntrue;}", "".join(controller.split()))
         self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
         refresh = accessibility.split("privatevoidrefreshFilterWindow", 1)[1].split("privatevoidcleanup", 1)[0]
         self.assertNotIn("OverlayCompat.notifyStateChanged(this)", refresh)
@@ -95,7 +94,7 @@ class AndroidSourceContracts(unittest.TestCase):
         overlay = read("src/com/luma/veil/OverlayService.java")
         accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
         compact_controller = "".join(controller.split())
-        guard = "if(!accessibilityCaller&&canUseAccessibilityWindow){returntrue;}"
+        guard = "if(!accessibilityCaller&&accessibilityConnected){returntrue;}"
         self.assertIn(guard, compact_controller)
         self.assertLess(
             compact_controller.index(guard),
@@ -119,7 +118,7 @@ class AndroidSourceContracts(unittest.TestCase):
         )[0]
         compact_removal = "".join(removal.split())
         self.assertIn("returnremoveWindow();", compact_removal)
-        self.assertNotIn("returnaccessibilityOwner||removeWindow();", compact_removal)
+        self.assertNotIn("accessibilityOwner||", compact_removal)
 
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
             "public static FilterSettings stopFilter", 1
@@ -131,9 +130,6 @@ class AndroidSourceContracts(unittest.TestCase):
             compact_request_stop.index("context.sendBroadcast(stop);"),
         )
         self.assertIn("return FilterOverlayController.removeFilterWindow();", service)
-
-        teardown = service.split("@Override public void onDestroy()", 1)[1]
-        self.assertIn("FilterOverlayController.removeApplicationWindow();", teardown)
 
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
