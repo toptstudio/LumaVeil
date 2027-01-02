@@ -11,7 +11,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -20,7 +19,6 @@ import android.view.accessibility.AccessibilityEvent;
 
 public final class VolumeSafetyAccessibilityService extends AccessibilityService {
     private static final long HOLD_MS = 1000L;
-    private static final String TAG = "LumaVeilAccessibility";
     private static volatile boolean overlayAttached;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -127,9 +125,8 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
             }
 
             overlayAttached = filterView != null && filterView.isAttachedToWindow();
-        } catch (RuntimeException error) {
+        } catch (RuntimeException ignored) {
             overlayAttached = false;
-            Log.e(TAG, "Could not update the system-wide colour overlay.", error);
             removeFilterWindow();
         }
     }
@@ -154,12 +151,10 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
             boolean attached = true;
             try {
                 attached = old.isAttachedToWindow();
-            } catch (RuntimeException stateError) {
-                Log.w(TAG, "Could not inspect the colour overlay after removal failed.", stateError);
+            } catch (RuntimeException ignored) {
             }
             filterView = attached ? old : null;
             overlayAttached = attached;
-            Log.w(TAG, "Could not remove the system-wide colour overlay cleanly.", error);
         }
     }
 
