@@ -14,10 +14,10 @@ from pathlib import Path
 
 API_VERSION = "2022-11-28"
 FAILURE_PATTERN = re.compile(
-    r"(?:\\bFAIL:|\\bERROR:|Traceback \\(most recent call last\\)|"
+    r"(?:\bFAIL:|\bERROR:|Traceback \(most recent call last\)|"
     r"AssertionError:|KeyError:|ImportError:|ModuleNotFoundError:|"
-    r"\\berror:|##\\[error\\]|FAILED \\(|BUILD FAILED|Execution failed|"
-    r"Exception:|\\bfatal:|Could not |not found|timed out)",
+    r"\berror:|##\[error\]|FAILED \(|BUILD FAILED|Execution failed|"
+    r"Exception:|\bfatal:|Could not |not found|timed out)",
     re.IGNORECASE,
 )
 
@@ -164,7 +164,8 @@ def render_report(run: dict, jobs: list[dict], log_paths: dict[int, Path],
                 excerpt = extract_failure_excerpt(
                     log_paths[job_id].read_text(encoding="utf-8", errors="replace")
                 )
-                report.extend(["**Relevant error output:**", "", "    " + line for line in excerpt])
+                report.extend(["**Relevant error output:**", ""])
+                report.extend("    " + line for line in excerpt)
                 report.append("")
 
     report.extend([
