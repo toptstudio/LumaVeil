@@ -615,28 +615,30 @@ class AndroidSourceContracts(unittest.TestCase):
         android = "{http://schemas.android.com/apk/res/android}"
         layout = ET.parse(APP / "res/layout/activity_main.xml").getroot()
         ids = {node.attrib.get(android + "id") for node in layout.iter()}
-        for view_id in ("@+id/home_status_heading", "@+id/status_title",
-                        "@+id/status_detail", "@+id/permission_card",
-                        "@+id/permission_action_button", "@+id/filter_action_button",
-                        "@+id/main_content"):
+        for view_id in ("@+id/permission_card", "@+id/permission_action_button",
+                        "@+id/filter_action_button", "@+id/main_content"):
             self.assertIn(view_id, ids)
+        for view_id in ("@+id/home_status_heading", "@+id/status_title",
+                        "@+id/status_detail"):
+            self.assertNotIn(view_id, ids)
         activity = read("src/com/luma/veil/MainActivity.java")
+        self.assertNotIn("statusHeading", activity)
+        self.assertNotIn("statusTitle", activity)
+        self.assertNotIn("statusDetail", activity)
+        self.assertNotIn("R.string.status_", activity)
         self.assertIn("permissionCard.setVisibility(hasPermission?View.GONE:View.VISIBLE)", activity)
-        self.assertIn("booleanshowStatus=hasPermission&&!servicePending", activity)
-        self.assertIn("statusHeading.setVisibility(showStatus?View.VISIBLE:View.GONE)", activity)
-        self.assertIn("statusTitle.setVisibility(showStatus?View.VISIBLE:View.GONE)", activity)
-        self.assertIn("statusDetail.setVisibility(showStatus?View.VISIBLE:View.GONE)", activity)
         self.assertIn("filterActionButton.setVisibility(hasPermission?View.VISIBLE:View.GONE)", activity)
         self.assertIn("mainContent.setPadding(mainContent.getPaddingLeft(),dp(hasPermission?24:12)", activity)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        for name in ("home_status_heading", "status_off_title", "status_off_detail",
+                     "status_permission_missing", "status_on_title", "status_on_detail",
+                     "status_running_notification_missing"):
+            self.assertNotIn(name, strings)
         self.assertEqual(strings["permission_title"], "Display access required")
         self.assertEqual(strings["permission_detail"],
                          "Allow LumaVeil to appear over other apps to apply the screen filter.")
         self.assertEqual(strings["permission_action"], "Allow display access")
-        self.assertEqual(strings["status_permission_missing"],
-                         "Display access is unavailable. Allow access to start the filter again.")
-
 
     def test_overlay_permission_return_opens_app_settings_only_if_still_denied(self):
         activity = read("src/com/luma/veil/MainActivity.java")
@@ -980,7 +982,6 @@ class AndroidSourceContracts(unittest.TestCase):
         for view in ("statusHeading", "statusTitle", "statusDetail"):
             self.assertIn(view + ".setVisibility(showStatus?View.VISIBLE:View.GONE)", refresh_status)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
-        self.assertIn("R.string.status_running_notification_missing", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
         self.assertIn("if(settings.isServiceRunning())serviceStartFailed=false", refresh)
         settings = read("src/com/luma/veil/SettingsActivity.java")
