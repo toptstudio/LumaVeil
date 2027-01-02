@@ -972,7 +972,12 @@ class AndroidSourceContracts(unittest.TestCase):
         main_start = main.split("privatevoidstartFilter", 1)[1].split("privatevoidstopFilter", 1)[0]
         self.assertNotIn("withEnabled(false)", main_ensure)
         self.assertNotIn("setEnabled(this,false)", main_start)
-        self.assertIn("R.string.status_start_pending_title", main)
+        self.assertNotIn("R.string.status_start_pending", main)
+        refresh_status = main.split("privatevoidrefreshStatus", 1)[1].split("privateintdp", 1)[0]
+        self.assertIn("booleanservicePending=enabled&&(serviceStartFailed||!settings.isServiceRunning())", refresh_status)
+        self.assertIn("booleanshowStatus=hasPermission&&!servicePending", refresh_status)
+        for view in ("statusHeading", "statusTitle", "statusDetail"):
+            self.assertIn(view + ".setVisibility(showStatus?View.VISIBLE:View.GONE)", refresh_status)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
         self.assertIn("R.string.status_running_notification_missing", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
@@ -985,7 +990,8 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("booleanstartAccepted=OverlayCompat.startService", tile)
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
-        self.assertIn("Your ON setting is saved", strings["status_start_pending_detail"])
+        self.assertNotIn("status_start_pending_title", strings)
+        self.assertNotIn("status_start_pending_detail", strings)
         self.assertIn("reopen Home to retry", strings["toast_start_failed"])
 
     def test_notification_open_rechecks_and_restores_saved_running_service(self):
