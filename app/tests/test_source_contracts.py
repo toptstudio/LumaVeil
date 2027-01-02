@@ -125,6 +125,29 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("six HEX digits without #", read("res/values/strings.xml"))
 
 
+    def test_color_controls_are_not_wrapped_in_a_long_outer_card(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        root = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        scroll = next(node for node in root.iter() if node.attrib.get(android + "id") == "@+id/settings_scroll")
+        content = next(node for node in scroll if node.tag == "LinearLayout")
+        children = list(content)
+        filter_heading_index = next(
+            index for index, node in enumerate(children)
+            if node.attrib.get(android + "text") == "@string/section_filter_settings"
+        )
+        controls = children[filter_heading_index + 1]
+        self.assertEqual(controls.tag, "LinearLayout")
+        self.assertNotEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertEqual(
+            sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_card"),
+            5,
+        )
+        self.assertGreater(
+            sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_button_secondary"),
+            0,
+        )
+
+
     def test_notification_channel_upgrade_preserves_explicit_legacy_privacy_choices(self):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn('NOTIFICATION_CHANNEL_ID="lumaveil_filter_v2"', service)
