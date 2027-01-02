@@ -777,9 +777,12 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("builder.addAction(0,getString(R.string.action_turn_off),stopService)", service)
         self.assertIn("Quick Settings tile", strings["notification_text"])
         activity = read("src/com/luma/veil/MainActivity.java")
-        self.assertIn("if(!OverlayCompat.hasNotificationAccess(this))", activity)
-        self.assertIn("grantResults[0]!=PackageManager.PERMISSION_GRANTED){", activity)
-        self.assertIn("return;}startFilter(readCurrentSettings())", activity)
+        apply = activity.split("privatevoidapplyFilter", 1)[1].split("privatevoidstartFilter", 1)[0]
+        self.assertNotIn("POST_NOTIFICATIONS", activity)
+        self.assertNotIn("requestPermissions(", activity)
+        self.assertNotIn("hasNotificationAccess(this)", apply)
+        self.assertIn("startFilter(settings)", apply)
+        self.assertNotIn("R.string.toast_starting", activity)
 
 
     def test_manual_stop_broadcast_runs_overlay_cleanup_before_service_shutdown(self):
@@ -981,6 +984,9 @@ class AndroidSourceContracts(unittest.TestCase):
             self.assertIn(view + ".setVisibility(showStatus?View.VISIBLE:View.GONE)", refresh_status)
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
         self.assertIn("R.string.status_running_notification_missing", main)
+        main_apply = main.split("privatevoidapplyFilter", 1)[1].split("privatevoidstartFilter", 1)[0]
+        self.assertNotIn("hasNotificationAccess(this)", main_apply)
+        self.assertNotIn("requestPermissions(", main_apply)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
         self.assertIn("if(settings.isServiceRunning())serviceStartFailed=false", refresh)
         settings = read("src/com/luma/veil/SettingsActivity.java")
