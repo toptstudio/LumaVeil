@@ -142,7 +142,7 @@ class AndroidSourceContracts(unittest.TestCase):
         )[0]
         self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", refresh)
         self.assertIn("showOrUpdateFilter(settings)", refresh)
-        self.assertIn("booleanlocked=isKeyguardShowing()", refresh)
+        self.assertIn("booleanlocked=!isDisplayInteractive()||isKeyguardShowing()", refresh)
         self.assertNotIn("if(isScreenLocked())", refresh)
 
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
@@ -875,7 +875,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("privatebooleanisDisplayInteractive()", service)
         self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", service)
         self.assertIn("showOrUpdateFilter(settings)", service)
-        self.assertIn("booleanlocked=isKeyguardShowing()", service)
+        self.assertIn("booleanlocked=!isDisplayInteractive()||isKeyguardShowing()", service)
         self.assertIn("if(!removeFilterWindow())", service)
         self.assertIn("updateNotification(locked)", service)
         self.assertIn("Notification.VISIBILITY_PUBLIC", service)
@@ -1068,7 +1068,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Intent.ACTION_USER_PRESENT", source)
         self.assertIn("refreshFromSystem()", source)
         self.assertIn("if(!isDisplayInteractive()||settings.opacityPercent==0)", source)
-        self.assertIn("booleanlocked=isKeyguardShowing()", source)
+        self.assertIn("booleanlocked=!isDisplayInteractive()||isKeyguardShowing()", source)
         self.assertIn("manager.isScreenOn()", source)
 
     def test_home_settings_and_tile_never_clear_saved_on_after_transient_start_rejection(self):

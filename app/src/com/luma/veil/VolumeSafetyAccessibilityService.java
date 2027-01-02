@@ -68,14 +68,9 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
         }
 
         try {
-            if (!FilterOverlayController.show(this, settings, true)) {
-                android.util.Log.w("LumaVeilFilter",
-                    "Accessibility window is unavailable; the foreground service will use the safe fallback.");
-            }
-        } catch (RuntimeException error) {
+            FilterOverlayController.show(this, settings, true);
+        } catch (RuntimeException ignored) {
             FilterOverlayController.removeAccessibilityWindow();
-            android.util.Log.e("LumaVeilFilter",
-                "Could not attach the system-level filter window.", error);
         }
     }
 
