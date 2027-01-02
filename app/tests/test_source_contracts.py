@@ -907,6 +907,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("publicfinalStringserviceStatus", source)
         self.assertIn("publicfinalbooleanserviceRunning", source)
         self.assertIn("SERVICE_RUNNING_LOCKED", source)
+        self.assertIn("SERVICE_STOPPED.equals(status)", source)
         self.assertIn("withServiceStatus(Stringstatus)", source)
         self.assertIn("json.put(RS,serviceStatus)", source)
         self.assertIn("json.length()!=6", source)
