@@ -131,17 +131,28 @@ class AndroidSourceContracts(unittest.TestCase):
         scroll = next(node for node in root.iter() if node.attrib.get(android + "id") == "@+id/settings_scroll")
         content = next(node for node in scroll if node.tag == "LinearLayout")
         children = list(content)
-        heading_index = next(
+        colour_index = next(
             index for index, node in enumerate(children)
-            if node.attrib.get(android + "text") == "@string/section_filter_settings"
+            if any(desc.attrib.get(android + "id") == "@+id/hex_input" for desc in node.iter())
         )
-        colour_section = children[heading_index + 1]
+        colour_section = children[colour_index]
         self.assertEqual(colour_section.tag, "LinearLayout")
         self.assertEqual(colour_section.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertEqual(colour_section.attrib.get(android + "layout_marginTop"), "30dp")
         self.assertEqual(sum(
             1 for node in root.iter()
             if node.attrib.get(android + "background") == "@drawable/bg_card"
         ), 6)
+        card_children = list(colour_section)
+        self.assertEqual(card_children[0].tag, "TextView")
+        self.assertEqual(card_children[0].attrib.get(android + "text"), "@string/section_filter_settings")
+        self.assertEqual(card_children[0].attrib.get(android + "textColor"), "@color/accent")
+        self.assertEqual(card_children[0].attrib.get(android + "layout_marginBottom"), "14dp")
+        self.assertFalse(any(
+            node.tag == "TextView"
+            and node.attrib.get(android + "text") == "@string/section_filter_settings"
+            for node in children
+        ))
         ids = {
             node.attrib.get(android + "id")
             for node in colour_section.iter()
@@ -159,6 +170,7 @@ class AndroidSourceContracts(unittest.TestCase):
             if node.tag == "TextView"
         }
         for value in (
+            "@string/section_filter_settings",
             "@string/field_color", "@string/hex_help",
             "@string/eye_modes_heading", "@string/eye_modes_detail",
             "@string/color_presets",
@@ -168,10 +180,10 @@ class AndroidSourceContracts(unittest.TestCase):
             node.attrib.get(android + "background") == "@drawable/bg_card"
             for node in list(colour_section.iter())[1:]
         ))
-        colour_divider = children[heading_index + 2]
+        colour_divider = children[colour_index + 1]
         self.assertEqual(colour_divider.tag, "View")
         self.assertEqual(colour_divider.attrib.get(android + "layout_marginTop"), "26dp")
-        strength_card = children[heading_index + 3]
+        strength_card = children[colour_index + 2]
         self.assertEqual(strength_card.attrib.get(android + "background"), "@drawable/bg_card")
         self.assertTrue(any(
             node.attrib.get(android + "text") == "@string/filter_strength"
