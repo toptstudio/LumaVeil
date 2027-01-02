@@ -182,6 +182,13 @@ def render_report(run: dict, jobs: list[dict], log_paths: dict[int, Path],
     return "\n".join(report)
 
 
+def set_output(name: str, value: str) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as output:
+            output.write(f"{name}={value}\\n")
+
+
 def main() -> int:
     token = os.environ.get("GITHUB_TOKEN", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
@@ -195,7 +202,30 @@ def main() -> int:
     logs_dir.mkdir(parents=True, exist_ok=True)
 
     run_url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}"
+    output.mkdir(parents=True, exist_ok=True)
+    report_path = output / "report.md"
+    report_path.write_text(
+        "# LumaVeil workflow diagnostics\\n\\nLog collection has not completed.\\n",
+        encoding="utf-8",
+    )
+    set_output("has_failure", "true")
+
     run = get_json(run_url, token)
+    if run.get("conclusion") != "failure":
+        conclusion = run.get("conclusion") or run.get("status") or "unknown"
+        report = (
+            "# LumaVeil workflow diagnostics\\n\\n"
+            f"No failure report required: source run {run_id} concluded as {conclusion}.\\n"
+        )
+        report_path.write_text(report, encoding="utf-8")
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as summary:
+                summary.write(report)
+        set_output("has_failure", "false")
+        print(report)
+        return 0
+
     jobs = fetch_all_jobs(repo, run_id, token)
 
     log_paths: dict[int, Path] = {}
