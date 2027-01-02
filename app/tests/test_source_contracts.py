@@ -125,22 +125,43 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("six HEX digits without #", read("res/values/strings.xml"))
 
 
-    def test_color_controls_have_one_bordered_card_without_adding_other_outer_cards(self):
+    def test_colour_text_blocks_are_bordered_without_wrapping_inputs_or_buttons(self):
         android = "{http://schemas.android.com/apk/res/android}"
         root = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         scroll = next(node for node in root.iter() if node.attrib.get(android + "id") == "@+id/settings_scroll")
         content = next(node for node in scroll if node.tag == "LinearLayout")
         children = list(content)
-        filter_heading_index = next(
+        heading_index = next(
             index for index, node in enumerate(children)
             if node.attrib.get(android + "text") == "@string/section_filter_settings"
         )
-        controls = children[filter_heading_index + 1]
+        controls = children[heading_index + 1]
         self.assertEqual(controls.tag, "LinearLayout")
-        self.assertEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertNotEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
+        colour_cards = [
+            node for node in controls.iter()
+            if node.attrib.get(android + "background") == "@drawable/bg_card"
+        ]
+        self.assertEqual(len(colour_cards), 3)
+        for card in colour_cards:
+            self.assertTrue(all(child.tag == "TextView" for child in list(card)))
+            self.assertFalse(any(desc.tag in ("EditText", "Button", "SeekBar") for desc in card.iter()))
+        card_text = {
+            descendant.attrib.get(android + "text")
+            for card in colour_cards for descendant in card.iter()
+            if descendant.tag == "TextView"
+        }
+        self.assertEqual(
+            card_text,
+            {
+                "@string/field_color", "@string/hex_help",
+                "@string/eye_modes_heading", "@string/eye_modes_detail",
+                "@string/color_presets",
+            },
+        )
         self.assertEqual(
             sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_card"),
-            6,
+            8,
         )
         self.assertGreater(
             sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_button_secondary"),
