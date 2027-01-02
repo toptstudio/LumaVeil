@@ -79,7 +79,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("getMaximumObscuringOpacityForTouch()", controller)
         self.assertIn("FLAG_NOT_TOUCHABLE", controller)
         self.assertIn("accessibilityServiceConnected()", accessibility)
-        self.assertIn("accessibilityAttachAttempted", controller)
+        self.assertIn("if(!accessibilityCaller&&accessibilityConnected){returntrue;}", "".join(controller.split()))
         self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
         refresh = accessibility.split("privatevoidrefreshFilterWindow", 1)[1].split("privatevoidcleanup", 1)[0]
         self.assertNotIn("OverlayCompat.notifyStateChanged(this)", refresh)
@@ -88,6 +88,25 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("newView(this)", overlay)
         self.assertNotIn("manager.addView", accessibility)
         self.assertNotIn("newView(this)", accessibility)
+
+    def test_accessibility_permission_disables_application_overlay_fallback(self):
+        controller = read("src/com/luma/veil/FilterOverlayController.java")
+        overlay = read("src/com/luma/veil/OverlayService.java")
+        accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
+        compact_controller = "".join(controller.split())
+        guard = "if(!accessibilityCaller&&accessibilityConnected){returntrue;}"
+        self.assertIn(guard, compact_controller)
+        self.assertLess(
+            compact_controller.index(guard),
+            compact_controller.index("WindowManager.LayoutParamsparams="),
+        )
+        self.assertIn("FilterOverlayController.show(this,settings,true)", "".join(accessibility.split()))
+        self.assertIn("FilterOverlayController.show(this,settings,false)", "".join(overlay.split()))
+        self.assertEqual(compact_controller.count("manager.addView(view,params)"), 1)
+        self.assertNotIn("addView(", overlay)
+        self.assertNotIn("addView(", accessibility)
+        self.assertNotIn("filterView", "".join(overlay.split()))
+        self.assertNotIn("filterView", "".join(accessibility.split()))
 
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
