@@ -60,15 +60,31 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_system_overlay_is_non_touchable_and_edge_to_edge(self):
         service = read("src/com/luma/veil/OverlayService.java")
-        self.assertIn("FLAG_NOT_TOUCHABLE", service)
-        self.assertIn("FLAG_LAYOUT_IN_SCREEN", service)
-        self.assertIn("FLAG_SHOW_WHEN_LOCKED", service)
+        self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
+        self.assertIn("FLAG_LAYOUT_IN_SCREEN", read("src/com/luma/veil/FilterOverlayController.java"))
+        self.assertIn("FLAG_SHOW_WHEN_LOCKED", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertNotIn("FLAG_DISMISS_KEYGUARD", service)
         compat = read("src/com/luma/veil/OverlayCompat.java")
         self.assertIn("OverlayCompat.configureOverlayWindow(params)", service)
         self.assertIn("params.setFitInsetsTypes(0)", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
+
+    def test_filter_uses_one_shared_window_controller_without_duplicate_views(self):
+        controller = read("src/com/luma/veil/FilterOverlayController.java")
+        overlay = read("src/com/luma/veil/OverlayService.java")
+        accessibility = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
+        self.assertIn("manager.addView(view,params)", controller)
+        self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", controller)
+        self.assertIn("params.alpha=0.8f", controller)
+        self.assertIn("FLAG_NOT_TOUCHABLE", controller)
+        self.assertIn("accessibilityServiceConnected()", accessibility)
+        self.assertIn("FilterOverlayController.show(this,settings,true)", accessibility)
+        self.assertIn("FilterOverlayController.show(this,settings,false)", overlay)
+        self.assertNotIn("manager.addView", overlay)
+        self.assertNotIn("newView(this)", overlay)
+        self.assertNotIn("manager.addView", accessibility)
+        self.assertNotIn("newView(this)", accessibility)
 
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
@@ -88,13 +104,13 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertEqual(config.attrib.get(android + "canRetrieveWindowContent"), "false")
         self.assertEqual(config.attrib.get(android + "canRequestFilterKeyEvents"), "true")
         source = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
-        self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", source)
+        self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", read("src/com/luma/veil/FilterOverlayController.java"))
         rules = read("proguard-rules.pro")
         service_keep = rules.split("class com.luma.veil.VolumeSafetyAccessibilityService", 1)[1].split("}", 1)[0]
         self.assertIn("onServiceConnected()", service_keep)
         self.assertIn("onUnbind(android.content.Intent)", service_keep)
-        self.assertIn("FLAG_NOT_TOUCHABLE", source)
-        self.assertIn("FLAG_NOT_FOCUSABLE", source)
+        self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
+        self.assertIn("FLAG_NOT_FOCUSABLE", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertIn("isOverlayAttached()", source)
         self.assertIn("OverlayService.ACTION_STATE_CHANGED", source)
         self.assertIn("KeyEvent.KEYCODE_VOLUME_UP", source)
@@ -102,7 +118,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("getRootInActiveWindow", source)
         self.assertNotIn("getWindows()", source)
         overlay = read("src/com/luma/veil/OverlayService.java")
-        self.assertIn("VolumeSafetyAccessibilityService.isOverlayAttached()", overlay)
+        self.assertIn("FilterOverlayController.isAccessibilityWindowActive()", overlay)
         self.assertIn("else if(!isDisplayInteractive())", overlay)
         layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         ids = {node.attrib.get(android + "id") for node in layout.iter()}
@@ -816,7 +832,7 @@ class AndroidSourceContracts(unittest.TestCase):
         pause_method = activity.split("privatevoidpauseBeforeGaming", 1)[1].split("privatevoidopenNotificationSettings", 1)[0]
         self.assertIn("OverlayCompat.stopFilter(this)", pause_method)
         self.assertNotIn("stopService(newIntent(this,OverlayService.class))", pause_method)
-        self.assertIn("FLAG_NOT_TOUCHABLE", service)
+        self.assertIn("FLAG_NOT_TOUCHABLE", read("src/com/luma/veil/FilterOverlayController.java"))
         self.assertIn("Free Fire", strings["settings_game_compatibility_detail"])
         self.assertIn("PUBG Mobile", strings["settings_game_compatibility_detail"])
         self.assertIn("BGMI", strings["settings_game_compatibility_detail"])

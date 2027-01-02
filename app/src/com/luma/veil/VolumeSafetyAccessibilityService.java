@@ -19,12 +19,9 @@ import android.view.accessibility.AccessibilityEvent;
 
 public final class VolumeSafetyAccessibilityService extends AccessibilityService {
     private static final long HOLD_MS = 1000L;
-    private static volatile boolean overlayAttached;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int activeKey = KeyEvent.KEYCODE_UNKNOWN;
-    private WindowManager windowManager;
-    private View filterView;
     private boolean receiverRegistered;
 
     private final Runnable stopOnHold = () -> {
@@ -42,12 +39,11 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
     };
 
     static boolean isOverlayAttached() {
-        return overlayAttached;
+        return FilterOverlayController.isAccessibilityWindowActive();
     }
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         IntentFilter filter = new IntentFilter(OverlayService.ACTION_STATE_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
@@ -61,6 +57,7 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
         }
         receiverRegistered = true;
 
+        FilterOverlayController.accessibilityServiceConnected();
         refreshFilterWindow();
         OverlayCompat.notifyStateChanged(this);
     }
@@ -74,87 +71,20 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
     private void refreshFilterWindow() {
         FilterSettings settings = FilterSettings.load(this);
         if (!settings.enabled || settings.opacityPercent == 0
-            || windowManager == null || !isDisplayInteractive()) {
-            removeFilterWindow();
+            || !isDisplayInteractive()) {
+            FilterOverlayController.removeAccessibilityWindow();
             return;
         }
 
         try {
-            if (filterView != null && !filterView.isAttachedToWindow()) {
-                filterView = null;
-                overlayAttached = false;
+            if (!FilterOverlayController.show(this, settings, true)) {
+                OverlayCompat.notifyStateChanged(this);
             }
-
-            Integer parsed = FilterSettings.parseHex(settings.hexColor);
-            int color = parsed == null ? Color.BLACK : parsed;
-            int alpha = settings.opacityPercent * 255 / 100;
-            int tint = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
-
-            if (filterView == null) {
-                View view = new View(this);
-                view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                view.setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                );
-                view.setBackgroundColor(tint);
-
-                int type = Build.VERSION.SDK_INT >= 22
-                    ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-                    : OverlayCompat.windowType();
-                int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED;
-
-                WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    type,
-                    flags,
-                    PixelFormat.TRANSLUCENT
-                );
-                OverlayCompat.configureOverlayWindow(params);
-                params.gravity = Gravity.TOP | Gravity.START;
-                params.setTitle(getString(R.string.overlay_description));
-                windowManager.addView(view, params);
-                filterView = view;
-            } else {
-                filterView.setBackgroundColor(tint);
-            }
-
-            overlayAttached = filterView != null && filterView.isAttachedToWindow();
-        } catch (RuntimeException ignored) {
-            overlayAttached = false;
-            removeFilterWindow();
-        }
-    }
-
-    private void removeFilterWindow() {
-        if (filterView == null) {
-            overlayAttached = false;
-            return;
-        }
-
-        View old = filterView;
-        try {
-            if (old.isAttachedToWindow() && windowManager != null) {
-                windowManager.removeViewImmediate(old);
-            }
-            filterView = null;
-            overlayAttached = false;
-        } catch (IllegalArgumentException alreadyRemoved) {
-            filterView = null;
-            overlayAttached = false;
         } catch (RuntimeException error) {
-            boolean attached = true;
-            try {
-                attached = old.isAttachedToWindow();
-            } catch (RuntimeException ignored) {
-            }
-            filterView = attached ? old : null;
-            overlayAttached = attached;
+            FilterOverlayController.removeAccessibilityWindow();
+            android.util.Log.e("LumaVeilFilter",
+                "Could not attach the system-level filter window.", error);
+            OverlayCompat.notifyStateChanged(this);
         }
     }
 
@@ -168,7 +98,7 @@ public final class VolumeSafetyAccessibilityService extends AccessibilityService
             }
             receiverRegistered = false;
         }
-        removeFilterWindow();
+        FilterOverlayController.accessibilityServiceDisconnected();
     }
 
     @Override protected boolean onKeyEvent(KeyEvent event) {
