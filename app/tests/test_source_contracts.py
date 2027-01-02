@@ -816,7 +816,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("Stringaction=intent==null?null:intent.getAction()", start)
         self.assertIn("if(ACTION_STOP.equals(action))", start)
         self.assertIn("if(!settings.overlayPermissionGranted)", start)
-        self.assertIn("if(ACTION_APPLY.equals(action)){settings=settings.withEnabled(true);settings.save(this);}", start)
+        self.assertIn("if(ACTION_APPLY.equals(action)){settings=settings.withEnabled(true).withServiceStatus(FilterSettings.SERVICE_STARTING);settings.save(this);}", start)
         self.assertIn("elseif(!settings.enabled)", start)
         permission_guard = start.split("if(ACTION_APPLY.equals(action))", 1)[0]
         self.assertNotIn("||!settings.enabled", permission_guard)
