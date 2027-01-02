@@ -52,7 +52,7 @@ final class FilterOverlayController {
 
         // The connected Accessibility Service is the sole renderer while enabled.
         // Never create an application-overlay fallback beside its system overlay.
-        if (!accessibilityCaller && accessibilityConnected) {
+        if (!accessibilityCaller && canUseAccessibilityWindow) {
             return true;
         }
         if (!accessibilityCaller && isAccessibilityWindowActive()) {
