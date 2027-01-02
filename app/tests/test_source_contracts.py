@@ -79,11 +79,11 @@ class AndroidSourceContracts(unittest.TestCase):
 
     def test_state_schema_remains_compact_and_local(self):
         settings = read("src/com/luma/veil/FilterSettings.java")
-        self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT"', settings)
+        self.assertIn('private static final String H="H",O="O",OP="OP",R="R",DT="DT",RS="RS"', settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
         self.assertIn("DISPLAY_MINILED=\"MINILED\"", settings)
         self.assertIn("withDisplayType(Stringtype)", settings)
-        self.assertIn("json.length()!=5", settings)
+        self.assertIn("json.length()!=6", settings)
         self.assertIn('"luma-veil.json"', settings)
         self.assertNotIn("SharedPreferences", settings)
 
@@ -119,7 +119,7 @@ class AndroidSourceContracts(unittest.TestCase):
     def test_service_does_not_recreate_foreground_notification_or_broadcast_redundantly(self):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("if (foregroundStarted)", service)
-        self.assertIn("lastPublishedRunning == running", service)
+        self.assertIn("status.equals(lastPublishedStatus)", service)
         self.assertIn("lastPublishedPermission == permission", service)
         self.assertIn("publishState(FilterSettings settings)", service)
 
@@ -870,7 +870,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("OverlayCompat.hasNotificationAccess(this)", main)
         self.assertIn("R.string.status_running_notification_missing", main)
         refresh = main.split("privatevoidrefreshUiFromSettings", 1)[1].split("privatevoidsyncRunningState", 1)[0]
-        self.assertIn("if(settings.enabled)serviceStartFailed=false", refresh)
+        self.assertIn("if(settings.isServiceRunning())serviceStartFailed=false", refresh)
         settings = read("src/com/luma/veil/SettingsActivity.java")
         settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
         self.assertNotIn("withEnabled(false)", settings_ensure)
@@ -899,6 +899,46 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("FilterSettings.setEnabled(context,false)", compat)
         self.assertIn("stop.setPackage(context.getPackageName())", compat)
         self.assertIn("context.sendBroadcast(stop)", compat)
+
+
+    def test_json_tracks_desired_filter_state_separately_from_actual_service_runtime(self):
+        source = read("src/com/luma/veil/FilterSettings.java")
+        self.assertIn('R="R",DT="DT",RS="RS"', source)
+        self.assertIn("publicfinalStringserviceStatus", source)
+        self.assertIn("publicfinalbooleanserviceRunning", source)
+        self.assertIn("SERVICE_RUNNING_LOCKED", source)
+        self.assertIn("withServiceStatus(Stringstatus)", source)
+        self.assertIn("json.put(RS,serviceStatus)", source)
+        self.assertIn("json.length()!=6", source)
+
+    def test_swiping_home_task_keeps_service_started_and_reconciles_saved_json(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        service_node = next(
+            node for node in manifest.find("application").findall("service")
+            if node.attrib.get(android + "name") == "com.luma.veil.OverlayService"
+        )
+        self.assertEqual(service_node.attrib.get(android + "stopWithTask"), "false")
+        service = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("publicvoidonTaskRemoved(IntentrootIntent)", service)
+        self.assertIn("App task removed; reconciling the foreground service from the saved JSON state.", service)
+        task_removed = service.split("publicvoidonTaskRemoved", 1)[1].split("@OverridepublicvoidonDestroy", 1)[0]
+        self.assertIn("syncOverlayPermission()", task_removed)
+        self.assertIn("if(!settings.enabled||!settings.overlayPermissionGranted)", task_removed)
+        self.assertIn("refreshWindows(settings)", task_removed)
+        self.assertIn("returnSTART_STICKY", service)
+
+    def test_home_and_settings_restart_saved_on_when_json_runtime_status_is_not_running(self):
+        main = read("src/com/luma/veil/MainActivity.java")
+        ensure = main.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshStatus", 1)[0]
+        self.assertIn("if(!settings.isServiceRunning())", ensure)
+        self.assertIn("withServiceStatus(FilterSettings.SERVICE_STARTING)", ensure)
+        self.assertIn("OverlayService.ACTION_REFRESH", ensure)
+        settings = read("src/com/luma/veil/SettingsActivity.java")
+        settings_ensure = settings.split("privateFilterSettingsensureRunningService", 1)[1].split("privatevoidrefreshRunningService", 1)[0]
+        self.assertIn("if(!settings.isServiceRunning())", settings_ensure)
+        self.assertIn("withServiceStatus(FilterSettings.SERVICE_STARTING)", settings_ensure)
+        self.assertIn("settings.isServiceRunning()", main)
 
 
 if __name__ == "__main__":
