@@ -70,6 +70,45 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS", compat)
         self.assertIn("LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES", compat)
 
+    def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
+        services = manifest.find("application").findall("service")
+        accessibility_services = [
+            node for node in services
+            if node.attrib.get(android + "permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
+        ]
+        self.assertEqual(len(accessibility_services), 1)
+        self.assertEqual(
+            accessibility_services[0].attrib.get(android + "name"),
+            "com.luma.veil.VolumeSafetyAccessibilityService",
+        )
+        config = ET.parse(APP / "res/xml/volume_safety_accessibility.xml").getroot()
+        self.assertEqual(config.attrib.get(android + "canRetrieveWindowContent"), "false")
+        self.assertEqual(config.attrib.get(android + "canRequestFilterKeyEvents"), "true")
+        source = read("src/com/luma/veil/VolumeSafetyAccessibilityService.java")
+        self.assertIn("TYPE_ACCESSIBILITY_OVERLAY", source)
+        self.assertIn("FLAG_NOT_TOUCHABLE", source)
+        self.assertIn("FLAG_NOT_FOCUSABLE", source)
+        self.assertIn("isOverlayAttached()", source)
+        self.assertIn("OverlayService.ACTION_STATE_CHANGED", source)
+        self.assertIn("KeyEvent.KEYCODE_VOLUME_UP", source)
+        self.assertIn("KeyEvent.KEYCODE_VOLUME_DOWN", source)
+        self.assertNotIn("getRootInActiveWindow", source)
+        self.assertNotIn("getWindows()", source)
+        overlay = read("src/com/luma/veil/OverlayService.java")
+        self.assertIn("VolumeSafetyAccessibilityService.isOverlayAttached()", overlay)
+        self.assertIn("else if(!isDisplayInteractive())", overlay)
+        layout = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
+        ids = {node.attrib.get(android + "id") for node in layout.iter()}
+        self.assertIn("@+id/volume_shortcut_status", ids)
+        self.assertIn("@+id/volume_shortcut_button", ids)
+        strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
+        strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
+        self.assertIn("SYSTEM-WIDE FILTER", strings["volume_shortcut_heading"])
+        self.assertIn("does not read screen text", strings["volume_shortcut_detail"])
+        self.assertIn("enable this service yourself", strings["volume_shortcut_dialog_detail"].lower())
+
     def test_lock_screen_overlay_stays_active_without_accessibility(self):
         service = read("src/com/luma/veil/OverlayService.java")
         self.assertIn("privatebooleanisDisplayInteractive()", service)
