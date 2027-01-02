@@ -116,16 +116,18 @@ class AndroidSourceContracts(unittest.TestCase):
         removal = controller.split("static synchronized boolean removeFilterWindow()", 1)[1].split(
             "static synchronized boolean removeAccessibilityWindow()", 1
         )[0]
-        self.assertIn("return removeWindow();", removal)
-        self.assertNotIn("accessibilityOwner ||", removal)
+        compact_removal = "".join(removal.split())
+        self.assertIn("returnremoveWindow();", compact_removal)
+        self.assertNotIn("accessibilityOwner||", compact_removal)
 
         request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
             "public static FilterSettings stopFilter", 1
         )[0]
-        self.assertIn("FilterOverlayController.removeFilterWindow();", request_stop)
+        compact_request_stop = "".join(request_stop.split())
+        self.assertIn("FilterOverlayController.removeFilterWindow();", compact_request_stop)
         self.assertLess(
-            request_stop.index("FilterOverlayController.removeFilterWindow();"),
-            request_stop.index("context.sendBroadcast(stop);"),
+            compact_request_stop.index("FilterOverlayController.removeFilterWindow();"),
+            compact_request_stop.index("context.sendBroadcast(stop);"),
         )
         self.assertIn("return FilterOverlayController.removeFilterWindow();", service)
 
