@@ -79,6 +79,7 @@ class AndroidSourceContracts(unittest.TestCase):
             if node.attrib.get(android + "permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
         ]
         self.assertEqual(len(accessibility_services), 1)
+        self.assertEqual(accessibility_services[0].attrib.get(android + "label"), "@string/volume_shortcut_service_label")
         self.assertEqual(
             accessibility_services[0].attrib.get(android + "name"),
             "com.luma.veil.VolumeSafetyAccessibilityService",
@@ -110,6 +111,8 @@ class AndroidSourceContracts(unittest.TestCase):
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("SYSTEM-WIDE FILTER", strings["volume_shortcut_heading"])
+        self.assertEqual(strings["volume_shortcut_service_label"], "LumaVeil Service")
+        self.assertIn("find LumaVeil Service in Android Accessibility settings", strings["volume_shortcut_dialog_detail"])
         self.assertIn("does not read screen text", strings["volume_shortcut_detail"])
         self.assertIn("enable this service yourself", strings["volume_shortcut_dialog_detail"].lower())
 
@@ -129,8 +132,7 @@ class AndroidSourceContracts(unittest.TestCase):
             node.attrib["name"]: node.text
             for node in strings_root.findall("string")
         }
-        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
-        self.assertIn("returns when it wakes", strings["notification_locked_text"])
+        self.assertEqual(strings["notification_locked_text"], "The filter is active on the lock screen.")
 
         manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
         permissions = {
@@ -862,10 +864,9 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("builder.setVisibility(Notification.VISIBILITY_PUBLIC)", service)
         self.assertNotIn("channel.setLockscreenVisibility", service)
         self.assertIn("ACTION_STOP", service)
-        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
-        self.assertIn("returns when it wakes", strings["notification_locked_text"])
+        self.assertEqual(strings["notification_locked_text"], "The filter is active on the lock screen.")
         self.assertIn("builder.addAction(0,getString(R.string.action_turn_off),stopService)", service)
-        self.assertIn("Quick Settings tile", strings["notification_text"])
+        self.assertEqual(strings["notification_text"], "Filter active.")
         activity = read("src/com/luma/veil/MainActivity.java")
         self.assertIn("if(!OverlayCompat.hasNotificationAccess(this))", activity)
         self.assertIn("grantResults[0]!=PackageManager.PERMISSION_GRANTED){", activity)
@@ -966,8 +967,7 @@ class AndroidSourceContracts(unittest.TestCase):
         strings_root = ET.parse(APP / "res/values/strings.xml").getroot()
         strings = {node.attrib["name"]: node.text for node in strings_root.findall("string")}
         self.assertIn("ongoing notification with a Turn off action", strings["settings_lock_screen_detail"])
-        self.assertIn("filter is active on the lock screen", strings["notification_locked_text"])
-        self.assertIn("returns when it wakes", strings["notification_locked_text"])
+        self.assertEqual(strings["notification_locked_text"], "The filter is active on the lock screen.")
         self.assertIn("LumaVeil", strings["lock_screen_status_ready"])
 
 
