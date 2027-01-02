@@ -125,7 +125,7 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertIn("six HEX digits without #", read("res/values/strings.xml"))
 
 
-    def test_color_controls_are_not_wrapped_in_a_long_outer_card(self):
+    def test_color_controls_have_one_bordered_card_without_adding_other_outer_cards(self):
         android = "{http://schemas.android.com/apk/res/android}"
         root = ET.parse(APP / "res/layout/activity_settings.xml").getroot()
         scroll = next(node for node in root.iter() if node.attrib.get(android + "id") == "@+id/settings_scroll")
@@ -137,10 +137,10 @@ class AndroidSourceContracts(unittest.TestCase):
         )
         controls = children[filter_heading_index + 1]
         self.assertEqual(controls.tag, "LinearLayout")
-        self.assertNotEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
+        self.assertEqual(controls.attrib.get(android + "background"), "@drawable/bg_card")
         self.assertEqual(
             sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_card"),
-            5,
+            6,
         )
         self.assertGreater(
             sum(1 for node in root.iter() if node.attrib.get(android + "background") == "@drawable/bg_button_secondary"),
