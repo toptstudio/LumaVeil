@@ -108,6 +108,27 @@ class AndroidSourceContracts(unittest.TestCase):
         self.assertNotIn("filterView", "".join(overlay.split()))
         self.assertNotIn("filterView", "".join(accessibility.split()))
 
+    def test_turning_filter_off_removes_the_active_shared_window_owner(self):
+        controller = read("src/com/luma/veil/FilterOverlayController.java")
+        compat = read("src/com/luma/veil/OverlayCompat.java")
+        service = read("src/com/luma/veil/OverlayService.java")
+
+        removal = controller.split("static synchronized boolean removeFilterWindow()", 1)[1].split(
+            "static synchronized boolean removeAccessibilityWindow()", 1
+        )[0]
+        self.assertIn("return removeWindow();", removal)
+        self.assertNotIn("accessibilityOwner ||", removal)
+
+        request_stop = compat.split("public static void requestServiceStop(Context context)", 1)[1].split(
+            "public static FilterSettings stopFilter", 1
+        )[0]
+        self.assertIn("FilterOverlayController.removeFilterWindow();", request_stop)
+        self.assertLess(
+            request_stop.index("FilterOverlayController.removeFilterWindow();"),
+            request_stop.index("context.sendBroadcast(stop);"),
+        )
+        self.assertIn("return FilterOverlayController.removeFilterWindow();", service)
+
     def test_existing_accessibility_service_draws_system_filter_without_reading_screen_content(self):
         android = "{http://schemas.android.com/apk/res/android}"
         manifest = ET.parse(APP / "AndroidManifest.xml").getroot()
