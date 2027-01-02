@@ -114,12 +114,12 @@ class AndroidSourceContracts(unittest.TestCase):
         service = read("src/com/luma/veil/OverlayService.java")
 
         compact_controller = "".join(controller.split())
-        removal_start = compact_controller.index("static synchronized boolean removeFilterWindow()")
+        removal_start = compact_controller.index("staticsynchronizedbooleanremoveFilterWindow()")
         application_removal_start = compact_controller.index(
-            "static synchronized boolean removeApplicationWindow()", removal_start
+            "staticsynchronizedbooleanremoveApplicationWindow()", removal_start
         )
         accessibility_removal_start = compact_controller.index(
-            "static synchronized boolean removeAccessibilityWindow()", application_removal_start
+            "staticsynchronizedbooleanremoveAccessibilityWindow()", application_removal_start
         )
         compact_removal = compact_controller[removal_start:application_removal_start]
         compact_application_removal = compact_controller[
